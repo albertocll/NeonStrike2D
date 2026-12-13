@@ -11,6 +11,11 @@ public static class SceneLoader
     {
         TargetScene = sceneName;
         Time.timeScale = 1f;
+
+        // Al volver al menú principal termina cualquier partida cooperativa.
+        // Así la siguiente partida en solitario no hereda la sala anterior.
+        if (sceneName == "MainMenu")
+            GameData.ClearCoopSession();
         SceneManager.LoadScene(LoadingSceneName);
     }
 }

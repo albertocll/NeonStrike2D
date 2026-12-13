@@ -10,7 +10,9 @@ public class PauseUI : MonoBehaviour
 
     public bool IsPaused { get; private set; }
 
-    private bool IsMultiplayer => NetworkManager.Instance != null && NetworkManager.Instance.IsConnected;
+    // Solo es multijugador si hay sala cooperativa. Con la sesión iniciada el WebSocket
+    // queda abierto también en solitario, así que la conexión por sí sola no basta.
+    private bool IsMultiplayer => GameData.IsCoop;
 
     private void Start()
     {
