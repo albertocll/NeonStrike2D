@@ -80,6 +80,8 @@ public class PasswordRecoveryUI : MonoBehaviour
 
     // ── Construcción ────────────────────────────────────────────────────────
 
+    private static readonly Color LinkColor = new Color(1f, 0.216f, 1f, 1f);
+
     private void CreateLink(Transform loginPanel, TMP_Text template)
     {
         if (template == null) return;
@@ -93,6 +95,7 @@ public class PasswordRecoveryUI : MonoBehaviour
         link.fontSizeMax = template.fontSize;
         link.fontSizeMin = Mathf.Min(template.fontSize, 14f);
         link.raycastTarget = true;
+        link.color = LinkColor; // los enlaces van en magenta; las etiquetas, en claro
 
         var rect = link.rectTransform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
