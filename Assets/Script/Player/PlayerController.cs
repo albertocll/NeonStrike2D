@@ -36,6 +36,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float trailStartWidth = 0.3f;
 
     private TrailRenderer trail;
+    private ShipThrusterFx thruster;
 
     private Rigidbody2D rb;
     private Animator anim;
@@ -66,6 +67,10 @@ public class PlayerController : MonoBehaviour
         anim = GetComponent<Animator>();
         rb.gravityScale = 0f;
         rb.interpolation = interpolateMovement ? RigidbodyInterpolation2D.Interpolate : RigidbodyInterpolation2D.None;
+
+        thruster = GetComponent<ShipThrusterFx>();
+        if (thruster == null)
+            thruster = gameObject.AddComponent<ShipThrusterFx>();
 
         trail = GetComponent<TrailRenderer>();
         if (trail != null)
@@ -252,5 +257,8 @@ public class PlayerController : MonoBehaviour
             if (trail.material.HasProperty("_Color"))
                 trail.material.SetColor("_Color", characterTrailColor);
         }
+
+        if (thruster != null)
+            thruster.Configure(GetTrailColorForCharacter());
     }
 }
