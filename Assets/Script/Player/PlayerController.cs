@@ -259,6 +259,6 @@ public class PlayerController : MonoBehaviour
         }
 
         if (thruster != null)
-            thruster.Configure(GetTrailColorForCharacter(), trail != null ? trail.material : null);
+            thruster.Configure(GetTrailColorForCharacter());
     }
 }

@@ -49,28 +49,62 @@ public class ShipThrusterFx : MonoBehaviour
 
         var renderer = go.GetComponent<ParticleSystemRenderer>();
         renderer.renderMode = ParticleSystemRenderMode.Billboard;
-        // Material por defecto compatible con URP, por si Configure no recibe uno.
-        Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
-        if (shader != null)
-            renderer.sharedMaterial = new Material(shader);
+        renderer.sharedMaterial = CreateMaterial();
+
+        // Mismo orden que la nave y un poco más lejos de la cámara: queda detrás de la nave
+        // pero por encima del suelo (Default/0).
         SpriteRenderer ship = GetComponentInChildren<SpriteRenderer>();
         if (ship != null)
         {
             renderer.sortingLayerID = ship.sortingLayerID;
-            renderer.sortingOrder = ship.sortingOrder - 1;
+            renderer.sortingOrder = ship.sortingOrder;
         }
 
         lastPosition = transform.position;
+        Configure(DefaultColor); // el avatar remoto no llama a Init: neón cian por defecto
         ps.Play();
     }
 
-    // Color del personaje y material compatible con URP (el mismo de la estela del impulso).
-    public void Configure(Color color, Material material)
+    private static readonly Color DefaultColor = new Color(0.1f, 0.9f, 1f, 0.8f);
+    private static Material sharedMaterial;
+    private static Texture2D softDot;
+
+    // Material transparente con un punto de bordes suaves, compartido por todas las naves.
+    private static Material CreateMaterial()
+    {
+        if (sharedMaterial != null) return sharedMaterial;
+
+        Shader shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
+        if (shader == null) return null;
+
+        if (softDot == null)
+        {
+            const int n = 32;
+            softDot = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                px[y * n + x] = new Color32(255, 255, 255, (byte)(a * a * 255f));
+            }
+            softDot.SetPixels32(px);
+            softDot.Apply(false, true);
+        }
+
+        sharedMaterial = new Material(shader) { mainTexture = softDot };
+        return sharedMaterial;
+    }
+
+    // Color del personaje: el núcleo sale blanco y se tiñe al alejarse.
+    public void Configure(Color color)
     {
         if (ps == null) return;
 
         var main = ps.main;
-        main.startColor = new ParticleSystem.MinMaxGradient(Color.white, color);
+        main.startColor = Color.white;
 
         var colorOverLifetime = ps.colorOverLifetime;
         colorOverLifetime.enabled = true;
@@ -79,9 +113,6 @@ public class ShipThrusterFx : MonoBehaviour
             new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(color, 0.35f), new GradientColorKey(color, 1f) },
             new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.6f, 0.5f), new GradientAlphaKey(0f, 1f) });
         colorOverLifetime.color = gradient;
-
-        if (material != null)
-            ps.GetComponent<ParticleSystemRenderer>().sharedMaterial = material;
     }
 
     private void LateUpdate()
@@ -102,7 +133,7 @@ public class ShipThrusterFx : MonoBehaviour
         if (speed > 0.05f)
         {
             Vector2 back = -smoothedVelocity / speed;
-            ps.transform.position = transform.position + (Vector3)(back * rearOffset);
+            ps.transform.position = transform.position + (Vector3)(back * rearOffset) + new Vector3(0f, 0f, 0.05f);
 
             var velocityModule = ps.velocityOverLifetime;
             velocityModule.enabled = true;
