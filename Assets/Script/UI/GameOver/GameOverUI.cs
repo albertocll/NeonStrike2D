@@ -27,6 +27,10 @@ public class GameOverUI : MonoBehaviour
         if (pauseUI != null)
             pauseUI.Lock();
 
+        var bossBar = FindFirstObjectByType<BossHealthBarUI>();
+        if (bossBar != null)
+            bossBar.Hide();
+
         if (DamageOverlay.Instance != null)
             DamageOverlay.Instance.Hide();
 
