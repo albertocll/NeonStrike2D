@@ -23,6 +23,10 @@ public class GameOverUI : MonoBehaviour
 
     public void Show()
     {
+        var pauseUI = FindFirstObjectByType<PauseUI>();
+        if (pauseUI != null)
+            pauseUI.Lock();
+
         if (DamageOverlay.Instance != null)
             DamageOverlay.Instance.Hide();
 
