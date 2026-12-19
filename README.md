@@ -9,14 +9,45 @@
 
 ---
 
-## 📖 Sobre el proyecto
+## 📖 Qué es
 
 **NeonStrike2D** es un juego de acción 2D top-down con estética cyberpunk, desarrollado como Trabajo de Fin de Grado. Combina combate en arena, sistema de oleadas con dificultad creciente y multijugador online cooperativo en tiempo real, todo soportado por un backend propio en ASP.NET Core con base de datos PostgreSQL y comunicación en tiempo real por WebSocket.
 
-🌐 **Web del lore:** [neonstrike-game.netlify.app](https://neonstrike-game.netlify.app)
+🌐 **Web del lore:** [neonstrike-game.netlify.app](https://neonstrike-game.netlify.app) · **Descargar:** [neonstrike-game.netlify.app/descargar.html](https://neonstrike-game.netlify.app/descargar.html)
 <!-- enlace de Google Play: se añade al pasar a producción -->
 
 ---
+
+## 📥 Descargar
+
+<p align="center">
+  <a href="https://neonstrike-game.netlify.app/descargar.html"><img src="docs/img/qr-landing.png" alt="Código QR a la web de NeonStrike2D" width="180"></a>
+</p>
+
+El juego está en **prueba cerrada en Google Play**: solo lo pueden instalar las personas invitadas a la prueba. No hay APK público; el instalador se distribuye únicamente a través de Google Play. Escanea el código con el móvil para abrir la [web del juego](https://neonstrike-game.netlify.app) y compartirla, o entra en la [página de descarga](https://neonstrike-game.netlify.app/descargar.html) para ver cómo conseguirlo. Cuando salga en producción, ahí aparecerá el enlace público de Google Play.
+
+---
+
+## ▶️ Cómo se usa
+
+1. Instala el juego desde Google Play (prueba cerrada, por invitación).
+2. Crea tu cuenta o entra como invitado.
+3. Elige tu piloto de la Brigada Neon y sobrevive a las oleadas: la nave apunta sola al enemigo más cercano, tú te mueves y esquivas.
+4. Para jugar con un amigo, envíale una solicitud de amistad y crea una partida cooperativa: los dos tenéis que confirmar para empezar.
+
+Los controles completos (PC y Android) están en [Cómo jugar](#-cómo-jugar).
+
+---
+
+## 🎬 Demo
+
+No hay demo jugable en el navegador (no existe build web del juego). Esto es un recorrido por las capturas reales del juego:
+
+<p align="center">
+  <img src="docs/img/recorrido.gif" alt="Recorrido por las capturas de NeonStrike2D: Level 1, The Grid, Core Chamber, jefe NexusCore, menú principal y selección de personaje" width="800">
+</p>
+
+<p align="center"><em>Level 1, The Grid, Core Chamber, el jefe NexusCore, el menú principal y la selección de personaje.</em></p>
 
 ## 🆕 Novedades
 
@@ -28,6 +59,8 @@
 ---
 
 ## 📸 Capturas
+
+Capturas reales del juego (los menús de las capturas están en inglés). También están en la [web](https://neonstrike-game.netlify.app/#capturas).
 
 | ![Level1](docs/img/level1.webp) | ![The Grid](docs/img/the-grid.webp) |
 |:---:|:---:|
