@@ -10,6 +10,10 @@ public class PauseUI : MonoBehaviour
 
     public bool IsPaused { get; private set; }
 
+    // Con el Game Over abierto la pausa queda bloqueada: ni Escape ni el botón atrás
+    // de Android pueden abrirla ni cerrarla (issue #343).
+    private bool locked;
+
     // Solo es multijugador si hay sala cooperativa. Con la sesión iniciada el WebSocket
     // queda abierto también en solitario, así que la conexión por sí sola no basta.
     private bool IsMultiplayer => GameData.IsCoop;
@@ -33,6 +37,8 @@ public class PauseUI : MonoBehaviour
 
     private void Update()
     {
+        if (locked) return;
+
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             if (IsPaused)
@@ -44,6 +50,8 @@ public class PauseUI : MonoBehaviour
 
     public void TogglePause()
     {
+        if (locked) return;
+
         if (IsPaused)
             Resume();
         else
@@ -52,7 +60,7 @@ public class PauseUI : MonoBehaviour
 
     public void Pause()
     {
-        if (IsPaused) return;
+        if (locked || IsPaused) return;
         IsPaused = true;
 
         if (pausePanel != null)
@@ -69,7 +77,7 @@ public class PauseUI : MonoBehaviour
 
     public void Resume()
     {
-        if (!IsPaused) return;
+        if (locked || !IsPaused) return;
         IsPaused = false;
 
         if (pausePanel != null)
@@ -79,6 +87,17 @@ public class PauseUI : MonoBehaviour
             joystickContainer.SetActive(true);
 
         Time.timeScale = 1f;
+    }
+
+    // Lo llama GameOverUI al mostrarse. Cierra la pausa si estaba abierta sin tocar
+    // el tiempo ni el joystick, que ya gestiona el Game Over.
+    public void Lock()
+    {
+        locked = true;
+        IsPaused = false;
+
+        if (pausePanel != null)
+            pausePanel.SetActive(false);
     }
 
     public void RestartScene()
