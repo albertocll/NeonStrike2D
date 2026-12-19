@@ -17,8 +17,8 @@ public class PasswordRecoveryUI : MonoBehaviour
     public const int PasswordMaxLength = 128;
 
     // Enlace bajo el campo de contraseña, alineado a su borde derecho y a la altura de "Recordar cuenta".
-    private static readonly Vector2 LinkPosition = new Vector2(285f, -6f);
-    private static readonly Vector2 LinkSize = new Vector2(250f, 40f);
+    private static readonly Vector2 LinkPosition = new Vector2(125f, 28f);
+    private static readonly Vector2 LinkSize = new Vector2(230f, 40f);
 
     private MenuManager menu;
     private TMP_InputField loginEmail;
@@ -80,7 +80,7 @@ public class PasswordRecoveryUI : MonoBehaviour
 
     // ── Construcción ────────────────────────────────────────────────────────
 
-    private static readonly Color LinkColor = new Color(1f, 0.216f, 1f, 1f);
+    private static readonly Color LinkColor = new Color(0f, 0.898f, 1f, 1f);
 
     private void CreateLink(Transform loginPanel, TMP_Text template)
     {
@@ -95,7 +95,7 @@ public class PasswordRecoveryUI : MonoBehaviour
         link.fontSizeMax = template.fontSize;
         link.fontSizeMin = Mathf.Min(template.fontSize, 14f);
         link.raycastTarget = true;
-        link.color = LinkColor; // los enlaces van en magenta; las etiquetas, en claro
+        link.color = LinkColor; // enlaces en cian, como el resto de enlaces de los paneles
 
         var rect = link.rectTransform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
@@ -122,7 +122,7 @@ public class PasswordRecoveryUI : MonoBehaviour
 
         sendButton = SetupButton(panelEmail, "ButtonRegister", "forgot.send", OnSendClicked);
         SetupButton(panelEmail, "ButtonGoToLogin", "menu.login", OpenLogin);
-        SetupButton(panelEmail, "ButtonClose", "common.close", menu.CerrarPaneles);
+        SetupButton(panelEmail, "ButtonClose", null, menu.CerrarPaneles); // la x es un icono, sin texto
         // "¿Ya tienes cuenta?" sigue igual, junto al botón de volver al login.
     }
 
@@ -144,7 +144,7 @@ public class PasswordRecoveryUI : MonoBehaviour
         changeButton = SetupButton(panelReset, "ButtonRegister", "reset.confirm", OnChangeClicked);
         // "¿No te ha llegado?" + volver: de vuelta al panel del correo para pedir otro código.
         SetupButton(panelReset, "ButtonGoToLogin", "common.back", OpenEmailPanelKeepingEmail);
-        SetupButton(panelReset, "ButtonClose", "common.close", menu.CerrarPaneles);
+        SetupButton(panelReset, "ButtonClose", null, menu.CerrarPaneles); // la x es un icono, sin texto
     }
 
     private GameObject ClonePanel(GameObject template, string name)
@@ -189,8 +189,8 @@ public class PasswordRecoveryUI : MonoBehaviour
         if (button == null) return null;
         button.onClick = new Button.ButtonClickedEvent();
         button.onClick.AddListener(onClick);
-        var label = button.GetComponentInChildren<TMP_Text>(true);
-        MenuUiFactory.SetKey(label, key);
+        if (key != null)
+            MenuUiFactory.SetKey(button.GetComponentInChildren<TMP_Text>(true), key);
         return button;
     }
 
