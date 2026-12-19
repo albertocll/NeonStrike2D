@@ -159,13 +159,59 @@ public static class NeonMenuStyle
             }
         }
 
+        foreach (var rt in all)
+            if ((rt.name == "ReceiveInvitePanel" || rt.name == "ReceiveFriendRequestPanel") && rt.gameObject.scene.IsValid())
+                Popup(rt, font);
+
         return true;
     }
 
-    private static void Button(RectTransform button, Vector2 pos, TMP_FontAsset font)
+    // Avisos de invitación y de solicitud de amistad: mismo marco, centrados y con la X común.
+    private static void Popup(RectTransform popup, TMP_FontAsset font)
+    {
+        Place(popup, new Vector2(0f, 40f), new Vector2(740f, 380f));
+        Sprite(popup.GetComponent<Image>(), Load(PanelSprite), Image.Type.Sliced);
+
+        foreach (Transform child in popup)
+        {
+            var rt = (RectTransform)child;
+            if (child.name == "Title")
+            {
+                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+                Place(rt, new Vector2(0f, -78f), new Vector2(520f, 64f));
+                Text(child.GetComponent<TMP_Text>(), font, 40f, Color.white);
+            }
+            else if (child.name.StartsWith("Text"))
+            {
+                Place(rt, new Vector2(0f, 20f), new Vector2(560f, 56f));
+                var t = child.GetComponent<TMP_Text>();
+                if (t != null)
+                {
+                    t.enableAutoSizing = false;
+                    t.fontSize = 32f;
+                    t.color = Color.white;
+                    t.horizontalAlignment = HorizontalAlignmentOptions.Center;
+                    Dirty(t);
+                }
+            }
+            else if (child.name == "ButtonAccept") Button(rt, new Vector2(-115f, -90f), font, 210f);
+            else if (child.name == "ButtonDecline") Button(rt, new Vector2(115f, -90f), font, 210f);
+            else if (child.name == "ButtonClose")
+            {
+                rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                Place(rt, new Vector2(-66f, -66f), new Vector2(56f, 56f));
+                Sprite(rt.GetComponent<Image>(), Load(CloseSprite), Image.Type.Simple);
+                var t = rt.GetComponentInChildren<TMP_Text>(true);
+                if (t != null) { t.text = string.Empty; Dirty(t); }
+            }
+        }
+    }
+
+    private static void Button(RectTransform button, Vector2 pos, TMP_FontAsset font, float width = 170f)
     {
         if (button == null) return;
-        Place(button, pos, new Vector2(170f, 68f));
+        Place(button, pos, new Vector2(width, 68f));
         Sprite(button.GetComponent<Image>(), Load(ButtonSprite), Image.Type.Simple);
         var text = button.GetComponentInChildren<TMP_Text>(true);
         if (text != null) Text(text, font, 32f, Color.white);
