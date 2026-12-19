@@ -56,6 +56,15 @@ public class BossHealthBarUI : MonoBehaviour
         if (panel != null) panel.SetActive(false);
     }
 
+    // Lo llama el Game Over: la barra del jefe no debe quedar encima del ranking (issue #350).
+    public void Hide()
+    {
+        if (introRoutine != null) StopCoroutine(introRoutine);
+        if (introGroup != null) introGroup.alpha = 0f;
+        if (panel != null) panel.SetActive(false);
+        enabled = false;
+    }
+
     private void HandleBossSpawned(IBoss spawnedBoss)
     {
         Unsubscribe();
