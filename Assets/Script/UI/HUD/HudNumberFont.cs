@@ -1,9 +1,13 @@
+using System.Text.RegularExpressions;
 using TMPro;
 using UnityEngine;
 
-// Cifras del HUD en Roboto dentro de textos en Orbitronio (issue #344).
-// Las etiquetas (Vida, Puntos, Oleada) van en Orbitronio y los números con
-// la etiqueta <font="cifras">, que este componente resuelve a Roboto.
+// Cifras en Roboto dentro de textos en Orbitronio (issue #344).
+// En Orbitronio el 1 lleva una raya encima y los signos (punto, guion, almohadilla...) son dibujos
+// de planetas, así que esa fuente se usa solo para letras minúsculas. Los números van con la
+// etiqueta <font="cifras">, que se resuelve a Roboto en cualquier escena.
+// Antes que los LocalizedText de la escena, que ya necesitan la fuente al activarse.
+[DefaultExecutionOrder(-100)]
 public class HudNumberFont : MonoBehaviour
 {
     public const string Alias = "cifras";
@@ -14,21 +18,24 @@ public class HudNumberFont : MonoBehaviour
 
     private void Awake()
     {
-        font = numberFont;
+        // Se queda puesta al cambiar de escena: la transición entre niveles también tiene cifras.
+        if (numberFont != null) font = numberFont;
         TMP_Text.OnFontAssetRequest -= Resolve;
         TMP_Text.OnFontAssetRequest += Resolve;
-    }
-
-    private void OnDestroy()
-    {
-        TMP_Text.OnFontAssetRequest -= Resolve;
-        font = null;
     }
 
     private static TMP_FontAsset Resolve(int hashCode, string name) =>
         name == Alias ? font : null;
 
-    // Número envuelto para que salga en Roboto. Sin el componente en la escena, número normal.
-    public static string Wrap(int value) =>
-        font != null ? $"<font=\"{Alias}\"><size=85%><voffset=-0.33em>{value}</voffset></size></font>" : value.ToString();
+    // Número envuelto para que salga en Roboto. Sin ninguna escena que cargue la fuente, número normal.
+    public static string Wrap(int value) => WrapDigits(value.ToString());
+
+    // Lo mismo con todas las cifras de una frase.
+    public static string WrapDigits(string text) =>
+        font == null || string.IsNullOrEmpty(text)
+            ? text
+            : Regex.Replace(text, @"\d+", $"<font=\"{Alias}\"><size=85%><voffset=-0.33em>$0</voffset></size></font>");
+
+    public static bool IsOrbitronio(TMP_Text text) =>
+        text != null && text.font != null && text.font.name.Contains("Orbitronio");
 }

@@ -74,12 +74,12 @@ public class BossHealthBarUI : MonoBehaviour
         boss.OnDefeated += HandleDefeated;
         boss.OnCombatStarted += HandleCombatStarted;
 
-        if (bannerText != null) bannerText.text = boss.DisplayName;
+        if (bannerText != null) bannerText.text = SpacedName(boss.DisplayName);
         if (healthSlider != null) healthSlider.value = 1f;
         if (panel != null) panel.SetActive(true);
         BuildPhaseMarkers(boss as IBossPhases);
 
-        PlayIntro(boss.DisplayName);
+        PlayIntro(SpacedName(boss.DisplayName));
     }
 
     // Una marca vertical en la barra por cada umbral de fase (NexusCore: 6 segmentos).
@@ -139,6 +139,10 @@ public class BossHealthBarUI : MonoBehaviour
         boss.OnCombatStarted -= HandleCombatStarted;
         boss = null;
     }
+
+    // Orbitronio solo con minúsculas: las mayúsculas llevan adornos. "DataCrawler" pasa a "data crawler".
+    private static string SpacedName(string bossName) =>
+        System.Text.RegularExpressions.Regex.Replace(bossName ?? "", "(?<=[a-z])(?=[A-Z])", " ").ToLowerInvariant();
 
     // Coloca la barra abajo del todo, ancha, con el nombre encima.
     private void LayoutBar()
