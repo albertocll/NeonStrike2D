@@ -1,5 +1,4 @@
 using System.Text;
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -35,6 +34,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidIssuer = jwtIssuer,
             ValidAudience = jwtAudience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey!))
+        };
+
+        // Cuenta borrada o contraseña cambiada después de emitir el token: 401 (issues #280 y #326).
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                if (await SessionTokens.CurrentUsernameAsync(context.Principal!, db) == null)
+                    context.Fail("Sesión cerrada.");
+            }
         };
     });
 
@@ -180,23 +190,6 @@ app.MapPost("/login", async (LoginRequest request, AppDbContext db) =>
     if (result == PasswordVerificationResult.Failed)
         return Results.BadRequest(new LoginResponse { Success = false, Message = "Credenciales incorrectas.", Code = ErrorCodes.BadCredentials });
 
-    var claims = new[]
-    {
-        new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-        new Claim(ClaimTypes.Name, user.Username),
-        new Claim(ClaimTypes.Email, user.Email)
-    };
-
-    var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!));
-    var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-    var token = new JwtSecurityToken(
-        issuer: builder.Configuration["Jwt:Issuer"],
-        audience: builder.Configuration["Jwt:Audience"],
-        claims: claims,
-        expires: DateTime.UtcNow.AddDays(30),
-        signingCredentials: creds
-    );
-
     return Results.Ok(new LoginResponse
     {
         Success = true,
@@ -204,7 +197,7 @@ app.MapPost("/login", async (LoginRequest request, AppDbContext db) =>
         UserId = user.Id,
         Username = user.Username,
         Email = user.Email,
-        Token = new JwtSecurityTokenHandler().WriteToken(token)
+        Token = SessionTokens.Create(user, builder.Configuration)
     });
 }).RequireRateLimiting(RateLimits.Login);
 
@@ -324,8 +317,10 @@ app.MapPost("/password/reset", async (ResetPasswordRequest request, AppDbContext
         return invalid;
 
     user.PasswordHash = new PasswordHasher<User>().HashPassword(user, request.NewPassword);
+    user.SessionVersion++; // cierra las sesiones abiertas en cualquier dispositivo (issue #326)
     entry.UsedAt = DateTime.UtcNow;
     await db.SaveChangesAsync();
+    await WebSocketHandler.DisconnectUserAsync(user.Username);
 
     return Results.Ok(new { Success = true, Message = "Contraseña cambiada. Ya puedes iniciar sesión." });
 }).RequireRateLimiting(RateLimits.PasswordReset);
