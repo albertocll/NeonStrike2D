@@ -77,6 +77,16 @@ public static class LocalizedTexts
         { "entry.cancel", ("cancelar", "cancel") },
         { "entry.friendName", ("Nombre de usuario", "Username") },
 
+        // Entrar con Google (issue #75): título y botón en Orbitronio, mensajes en Roboto
+        { "username.title", ("elige tu nombre", "choose your name") },
+        { "username.confirm", ("aceptar", "accept") },
+        { "username.saving", ("Guardando...", "Saving...") },
+        { "google.unavailable", ("El inicio de sesión con Google no está disponible.", "Google sign-in is not available.") },
+        { "google.error", ("No se pudo iniciar sesión con Google.", "Could not sign in with Google.") },
+        { "google.cancelled", ("Inicio de sesión cancelado.", "Sign-in cancelled.") },
+        { "google.otherAccount", ("Ese correo ya está vinculado a otra cuenta de Google.", "That email is already linked to another Google account.") },
+        { "google.useGoogle", ("Esta cuenta entra con el botón de Google.", "This account signs in with the Google button.") },
+
         // Mensajes de login y registro (Roboto)
         { "msg.fillFields", ("Rellena todos los campos.", "Fill in all fields.") },
         { "msg.connecting", ("Conectando...", "Connecting...") },
@@ -237,6 +247,11 @@ public static class LocalizedTexts
         { "CODE_EXPIRED", "server.codeExpired" },
         { "CODE_USED", "server.codeUsed" },
         { "TOO_MANY_ATTEMPTS", "server.tooManyAttempts" },
+        { "GOOGLE_UNAVAILABLE", "google.unavailable" },
+        { "GOOGLE_INVALID_TOKEN", "google.error" },
+        { "GOOGLE_EMAIL_NOT_VERIFIED", "google.error" },
+        { "GOOGLE_OTHER_ACCOUNT", "google.otherAccount" },
+        { "USE_GOOGLE", "google.useGoogle" },
     };
 
     public static IEnumerable<string> Keys => Texts.Keys;

@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NeonStrike2D.Backend.Api.Data;
 using NeonStrike2D.Backend.Api.Email;
 using NeonStrike2D.Backend.Api.Models;
+using NeonStrike2D.Backend.Api.Security;
 
 namespace NeonStrike2D.Backend.Tests;
 
@@ -48,10 +49,16 @@ public class ApiFactory : WebApplicationFactory<Program>
             foreach (var descriptor in services.Where(d => d.ServiceType == typeof(IPasswordResetMailer)).ToList())
                 services.Remove(descriptor);
             services.AddSingleton<IPasswordResetMailer>(Mailer);
+
+            // Los tokens de Google no se validan contra Google: responde FakeGoogle.
+            foreach (var descriptor in services.Where(d => d.ServiceType == typeof(IGoogleTokenVerifier)).ToList())
+                services.Remove(descriptor);
+            services.AddSingleton<IGoogleTokenVerifier>(Google);
         });
     }
 
     public FakeMailer Mailer { get; } = new();
+    public FakeGoogle Google { get; } = new();
 
     // Cada petición con una IP distinta, para que los límites de intentos no se mezclen entre pruebas.
     public static string NewIp()

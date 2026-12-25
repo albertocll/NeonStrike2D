@@ -123,6 +123,9 @@ public class QaRunner : MonoBehaviour
         menu.AbrirLogin();
         yield return Screenshot($"{tag}-login");
 
+        FindFirstObjectByType<ChooseUsernamePanel>()?.ShowAsync(new LoginResponse { username = "Player" });
+        yield return Screenshot($"{tag}-elegir-nombre");
+
         SceneLoader.Load("CharacterSelect");
         yield return WaitScene("CharacterSelect");
         var select = FindFirstObjectByType<CharacterSelectController>();
