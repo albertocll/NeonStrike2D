@@ -16,9 +16,9 @@ public class PasswordRecoveryUI : MonoBehaviour
     public const int PasswordMinLength = 8;
     public const int PasswordMaxLength = 128;
 
-    // Enlace bajo el campo de contraseña, alineado a su borde derecho y a la altura de "Recordar cuenta".
-    private static readonly Vector2 LinkPosition = new Vector2(125f, 28f);
-    private static readonly Vector2 LinkSize = new Vector2(230f, 40f);
+    // Enlace centrado bajo el botón de iniciar sesión, con sitio para el texto en los dos idiomas.
+    private static readonly Vector2 LinkPosition = new Vector2(0f, -168f);
+    private static readonly Vector2 LinkSize = new Vector2(480f, 40f);
 
     private MenuManager menu;
     private TMP_InputField loginEmail;
@@ -89,7 +89,7 @@ public class PasswordRecoveryUI : MonoBehaviour
         var link = Instantiate(template, loginPanel);
         link.name = "TextForgotPassword";
         MenuUiFactory.SetKey(link, "login.forgotPassword");
-        link.alignment = TextAlignmentOptions.Right;
+        link.alignment = TextAlignmentOptions.Center;
         link.textWrappingMode = TextWrappingModes.NoWrap;
         link.enableAutoSizing = true;
         link.fontSizeMax = template.fontSize;
