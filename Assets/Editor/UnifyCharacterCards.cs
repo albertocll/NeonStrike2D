@@ -105,7 +105,7 @@ public static class UnifyCharacterCards
 
     private static void Portrait(RectTransform portrait)
     {
-        Place(portrait, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-230f, 30f), new Vector2(400f, 200f));
+        Place(portrait, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-230f, -10f), new Vector2(400f, 200f));
         var img = portrait.GetComponent<Image>();
         if (img != null)
         {
