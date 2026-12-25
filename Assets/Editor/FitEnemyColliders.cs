@@ -113,7 +113,8 @@ public static class FitEnemyColliders
         if (maxX < 0) return false;
 
         float ppu = sprite.pixelsPerUnit;
-        Vector2 pivot = sprite.pivot;
+        // textureRect va recortado al dibujo y el pivote cuenta desde el sprite entero: hay que sumar el recorte.
+        Vector2 pivot = sprite.pivot - sprite.textureRectOffset;
         rect = Rect.MinMaxRect((minX - pivot.x) / ppu, (minY - pivot.y) / ppu,
                                (maxX + 1 - pivot.x) / ppu, (maxY + 1 - pivot.y) / ppu);
         return true;
