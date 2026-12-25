@@ -213,7 +213,9 @@ public class PlayerHealth : MonoBehaviour
         try
         {
             int userId = NetworkManager.Instance.UserId;
-            await ApiManager.Instance.SaveMatchResultAsync(userId, RunState.Wave, RunState.Score);
+            var result = await ApiManager.Instance.SaveMatchResultAsync(userId, RunState.Wave, RunState.Score);
+            if (result != null && result.success && gameOverUI != null)
+                gameOverUI.ShowDiamonds(result.diamondsEarned, result.diamonds);
         }
         catch (System.Exception e)
         {

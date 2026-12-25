@@ -440,8 +440,17 @@ app.MapPost("/match/result", async (MatchResultRequest request, ClaimsPrincipal 
 
     await db.SaveChangesAsync();
 
-    return Results.Ok(new { Success = true });
+    var earned = DiamondRules.EarnedFor(request.Score);
+    var total = await DiamondRules.ChangeAsync(db, userId, earned);
+    return Results.Ok(new { Success = true, DiamondsEarned = earned, Diamonds = total });
 }).RequireAuthorization().RequireRateLimiting(RateLimits.MatchResult);
+
+// Saldo de diamantes (issue #201).
+app.MapGet("/me/diamonds", async (ClaimsPrincipal user, AppDbContext db) =>
+{
+    var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    return Results.Ok(new { Diamonds = await db.Users.Where(u => u.Id == userId).Select(u => u.Diamonds).FirstAsync() });
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
 
 app.MapGet("/ranking", async (AppDbContext db) =>
 {

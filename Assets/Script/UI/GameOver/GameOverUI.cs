@@ -67,6 +67,26 @@ public class GameOverUI : MonoBehaviour
             joystick.gameObject.SetActive(false);
     }
 
+    private TMP_Text diamondsText;
+
+    // Diamantes de la partida (issue #201): línea centrada bajo los resultados. Llega con la respuesta
+    // del servidor, un momento después de abrirse el panel; sin sesión no aparece.
+    public void ShowDiamonds(int earned, int total)
+    {
+        if (gameOverPanel == null || scoreReachedText == null) return;
+        if (diamondsText == null)
+        {
+            diamondsText = Instantiate(scoreReachedText, gameOverPanel.transform);
+            diamondsText.name = "DiamondsText";
+            var rect = diamondsText.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(0f, -400f);
+            rect.sizeDelta = new Vector2(1200f, 60f);
+            diamondsText.color = new Color(0f, 0.898f, 1f, 1f);
+        }
+        diamondsText.text = LanguageManager.Format("gameOver.diamonds", HudNumberFont.Wrap(earned), HudNumberFont.Wrap(total));
+    }
+
     public void RestartScene()
     {
         Time.timeScale = 1f;

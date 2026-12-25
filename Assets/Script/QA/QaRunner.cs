@@ -129,6 +129,7 @@ public class QaRunner : MonoBehaviour
         SceneLoader.Load("CharacterSelect");
         yield return WaitScene("CharacterSelect");
         var select = FindFirstObjectByType<CharacterSelectController>();
+        select.ShowDiamonds(1250); // sin sesión no hay saldo: se enseña uno de prueba
         yield return Screenshot($"{tag}-personajes");
         select.ClickViolet();
         yield return Screenshot($"{tag}-violet");
@@ -189,6 +190,7 @@ public class QaRunner : MonoBehaviour
 
         var ranking = FindFirstObjectByType<RankingUI>(FindObjectsInactive.Include);
         if (ranking != null) ranking.Hide();
+        FindFirstObjectByType<GameOverUI>(FindObjectsInactive.Include)?.ShowDiamonds(12, 1262);
         yield return Screenshot("fin-de-partida");
     }
 

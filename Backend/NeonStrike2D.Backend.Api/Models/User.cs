@@ -15,5 +15,8 @@ public class User
     // Sube al cambiar la contraseña: los tokens con otra versión dejan de valer (issue #326).
     public int SessionVersion { get; set; }
 
+    // Saldo de diamantes (issue #201). Se cambia con DiamondRules.ChangeAsync.
+    public int Diamonds { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
