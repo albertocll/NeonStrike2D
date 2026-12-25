@@ -74,12 +74,12 @@ public class BossHealthBarUI : MonoBehaviour
         boss.OnDefeated += HandleDefeated;
         boss.OnCombatStarted += HandleCombatStarted;
 
-        if (bannerText != null) bannerText.text = boss.DisplayName;
+        if (bannerText != null) bannerText.text = SpacedName(boss.DisplayName);
         if (healthSlider != null) healthSlider.value = 1f;
         if (panel != null) panel.SetActive(true);
         BuildPhaseMarkers(boss as IBossPhases);
 
-        PlayIntro(boss.DisplayName);
+        PlayIntro(SpacedName(boss.DisplayName));
     }
 
     // Una marca vertical en la barra por cada umbral de fase (NexusCore: 6 segmentos).
@@ -140,6 +140,10 @@ public class BossHealthBarUI : MonoBehaviour
         boss = null;
     }
 
+    // Orbitronio solo con minúsculas: las mayúsculas llevan adornos. "DataCrawler" pasa a "data crawler".
+    private static string SpacedName(string bossName) =>
+        System.Text.RegularExpressions.Regex.Replace(bossName ?? "", "(?<=[a-z])(?=[A-Z])", " ").ToLowerInvariant();
+
     // Coloca la barra abajo del todo, ancha, con el nombre encima.
     private void LayoutBar()
     {
@@ -172,7 +176,7 @@ public class BossHealthBarUI : MonoBehaviour
             rt.anchoredPosition = new Vector2(0f, -6f);
             rt.sizeDelta = new Vector2(-20f, panelHeight - barHeight - 16f);
             bannerText.fontSize = nameFontSize;
-            bannerText.alignment = TextAlignmentOptions.Left;
+            bannerText.alignment = TextAlignmentOptions.MidlineLeft;
         }
     }
 
@@ -205,7 +209,7 @@ public class BossHealthBarUI : MonoBehaviour
         introText.fontSize = introFontSize;
         introText.fontStyle = FontStyles.Bold;
         introText.color = introColor;
-        introText.alignment = TextAlignmentOptions.Center;
+        introText.alignment = TextAlignmentOptions.Midline;
         introText.textWrappingMode = TextWrappingModes.NoWrap;
         introText.raycastTarget = false;
 

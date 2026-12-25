@@ -43,7 +43,8 @@ public static class MenuUiFactory
         label.fontSize = fontSize;
         label.fontStyle &= ~StylesNotAllowed;
         label.textWrappingMode = TextWrappingModes.NoWrap;
-        label.alignment = TextAlignmentOptions.Center;
+        label.margin = Vector4.zero;
+        label.alignment = TextAlignmentOptions.Midline; // centrado por la letra: Orbitronio cae baja con Center
         Stretch(label.rectTransform);
     }
 
@@ -66,7 +67,7 @@ public static class MenuUiFactory
         t.enableAutoSizing = false;
         t.fontSize = fontSize;
         t.fontStyle &= ~StylesNotAllowed;
-        t.alignment = TextAlignmentOptions.Center;
+        t.alignment = wrap ? TextAlignmentOptions.Center : TextAlignmentOptions.Midline;
         t.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
         t.raycastTarget = false;
 

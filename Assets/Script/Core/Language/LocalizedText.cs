@@ -35,7 +35,7 @@ public class LocalizedText : MonoBehaviour
         if (string.IsNullOrEmpty(key)) return;
 
         string text = LanguageManager.Get(key);
-        if (TryGetComponent(out TMP_Text tmp)) tmp.text = text;
+        if (TryGetComponent(out TMP_Text tmp)) tmp.text = HudNumberFont.IsOrbitronio(tmp) ? HudNumberFont.WrapDigits(text) : text;
         else if (TryGetComponent(out Text legacy)) legacy.text = text;
     }
 }
