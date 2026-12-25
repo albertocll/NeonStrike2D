@@ -3483,6 +3483,7 @@ MonoBehaviour:
   menuManager: {fileID: 1400693313}
   toggleRememberMe: {fileID: 1329327866}
   buttonGuest: {fileID: 571909151}
+  googleButtonSprite: {fileID: 21300000, guid: a414a698a84324947b7999bf0553d531, type: 3}
 --- !u!1 &553205081
 GameObject:
   m_ObjectHideFlags: 0
@@ -10673,6 +10674,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ApiManager
   serverUrl: https://neonstrike2d-production.up.railway.app
+  googleWebClientId: 
 --- !u!114 &1611089938
 MonoBehaviour:
   m_ObjectHideFlags: 0

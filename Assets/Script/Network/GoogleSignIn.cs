@@ -8,20 +8,20 @@ public static class GoogleSignIn
 {
     public static bool IsSupported => Application.platform == RuntimePlatform.Android;
 
-    // Devuelve el id_token, o null con el motivo en error si el usuario cancela o algo falla.
+    // Devuelve el id_token, o null y la clave del texto de error si el usuario cancela o algo falla.
     public static Task<(string idToken, string error)> GetIdTokenAsync(string webClientId)
     {
         var tcs = new TaskCompletionSource<(string, string)>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         if (!IsSupported)
         {
-            tcs.SetResult((null, "El inicio de sesión con Google solo está disponible en Android."));
+            tcs.SetResult((null, "google.unavailable"));
             return tcs.Task;
         }
 
         if (string.IsNullOrWhiteSpace(webClientId))
         {
-            tcs.SetResult((null, "El inicio de sesión con Google no está configurado."));
+            tcs.SetResult((null, "google.unavailable"));
             return tcs.Task;
         }
 
@@ -36,7 +36,7 @@ public static class GoogleSignIn
         catch (System.Exception e)
         {
             Debug.LogError($"[GoogleSignIn] No se pudo llamar al plugin: {e}");
-            tcs.TrySetResult((null, "No se pudo abrir el inicio de sesión con Google."));
+            tcs.TrySetResult((null, "google.error"));
         }
 #endif
         return tcs.Task;
@@ -59,10 +59,10 @@ public static class GoogleSignIn
         public void onError(string message)
         {
             Debug.LogWarning($"[GoogleSignIn] {message}");
-            tcs.TrySetResult((null, "No se pudo iniciar sesión con Google."));
+            tcs.TrySetResult((null, "google.error"));
         }
 
-        public void onCancel() => tcs.TrySetResult((null, "Inicio de sesión con Google cancelado."));
+        public void onCancel() => tcs.TrySetResult((null, "google.cancelled"));
     }
 #endif
 }

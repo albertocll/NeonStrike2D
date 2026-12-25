@@ -28,7 +28,8 @@ public sealed class GoogleTokenVerifier(IConfiguration config) : IGoogleTokenVer
                 new GoogleJsonWebSignature.ValidationSettings { Audience = new[] { clientId } });
             return new GoogleIdentity(payload.Subject, payload.Email, payload.EmailVerified, payload.Name ?? payload.GivenName);
         }
-        catch (InvalidJwtException)
+        // Un token mal formado también lanza errores de lectura. Si lo que falla es la conexión con Google, que suba.
+        catch (Exception e) when (e is not (HttpRequestException or OperationCanceledException))
         {
             return null;
         }
