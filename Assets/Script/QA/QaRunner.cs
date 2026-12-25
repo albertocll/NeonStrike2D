@@ -149,6 +149,9 @@ public class QaRunner : MonoBehaviour
         GameData.SelectedCharacter = "Violet";
         LevelManager.StartNewRun();
         yield return WaitScene(LevelManager.FirstLevel.sceneName);
+        // La nave no se mueve: sin esto, a veces muere antes de llegar a probar la pausa.
+        PlayerHealth player = LocalPlayer();
+        if (player != null) player.SetInvulnerable(true);
         yield return new WaitForSecondsRealtime(6f);
         yield return Screenshot("partida");
 
@@ -205,8 +208,7 @@ public class QaRunner : MonoBehaviour
 
     private IEnumerator Kill()
     {
-        PlayerHealth player = FindObjectsByType<PlayerHealth>(FindObjectsSortMode.None)
-            .FirstOrDefault(p => !p.IsRemoteProxy);
+        PlayerHealth player = LocalPlayer();
         if (player == null)
         {
             Check("hay jugador en la escena", false);
@@ -216,6 +218,7 @@ public class QaRunner : MonoBehaviour
         float limit = Time.realtimeSinceStartup + 10f;
         while (!player.IsDead && Time.realtimeSinceStartup < limit)
         {
+            player.SetInvulnerable(false);
             player.TakeDamage(99999);
             yield return null;
         }
@@ -256,6 +259,9 @@ public class QaRunner : MonoBehaviour
             Note($"AVISO {shot}: \"{text.text}\" no cabe en {text.transform.parent?.name}/{text.name}");
         }
     }
+
+    private static PlayerHealth LocalPlayer() =>
+        FindObjectsByType<PlayerHealth>(FindObjectsSortMode.None).FirstOrDefault(p => !p.IsRemoteProxy);
 
     private static GameObject FindInScene(string objectName) =>
         FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
