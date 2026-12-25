@@ -13460,8 +13460,8 @@ MonoBehaviour:
   m_Padding:
     m_Left: 50
     m_Right: 50
-    m_Top: 40
-    m_Bottom: 40
+    m_Top: 44
+    m_Bottom: 56
   m_ChildAlignment: 1
   m_Spacing: 22
   m_ChildForceExpandWidth: 0
