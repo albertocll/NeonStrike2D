@@ -28,4 +28,11 @@ public static class ErrorCodes
     public const string CodeExpired = "CODE_EXPIRED";
     public const string CodeUsed = "CODE_USED";
     public const string TooManyAttempts = "TOO_MANY_ATTEMPTS";
+
+    // Inicio de sesión con Google (issue #75).
+    public const string GoogleUnavailable = "GOOGLE_UNAVAILABLE";
+    public const string GoogleInvalidToken = "GOOGLE_INVALID_TOKEN";
+    public const string GoogleEmailNotVerified = "GOOGLE_EMAIL_NOT_VERIFIED";
+    public const string GoogleOtherAccount = "GOOGLE_OTHER_ACCOUNT";
+    public const string UseGoogle = "USE_GOOGLE";
 }

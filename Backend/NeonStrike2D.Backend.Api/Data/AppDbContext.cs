@@ -17,6 +17,9 @@ public class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Una cuenta de Google, un solo usuario (issue #75). Admite nulos.
+        modelBuilder.Entity<User>().HasIndex(u => u.GoogleSubject).IsUnique();
+
         // GameSession — relaciones con User
         modelBuilder.Entity<GameSession>()
             .HasOne(g => g.Player1)
