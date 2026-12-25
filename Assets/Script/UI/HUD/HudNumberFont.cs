@@ -30,5 +30,5 @@ public class HudNumberFont : MonoBehaviour
 
     // Número envuelto para que salga en Roboto. Sin el componente en la escena, número normal.
     public static string Wrap(int value) =>
-        font != null ? $"<font=\"{Alias}\"><size=85%><voffset=-0.12em>{value}</voffset></size></font>" : value.ToString();
+        font != null ? $"<font=\"{Alias}\"><size=85%><voffset=-0.33em>{value}</voffset></size></font>" : value.ToString();
 }
