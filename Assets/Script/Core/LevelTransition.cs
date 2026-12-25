@@ -208,10 +208,10 @@ public class LevelTransition : MonoBehaviour
         textGo.transform.SetParent(canvasGo.transform, false);
         var label = textGo.AddComponent<TextMeshProUGUI>();
         if (font != null) label.font = font;
-        label.text = text;
+        label.text = HudNumberFont.WrapDigits(text);
         label.fontStyle = FontStyles.Normal; // el texto ya llega en minusculas
         label.color = textColor;
-        label.alignment = TextAlignmentOptions.Center;
+        label.alignment = TextAlignmentOptions.Midline;
         label.textWrappingMode = TextWrappingModes.NoWrap;
         label.raycastTarget = false;
 

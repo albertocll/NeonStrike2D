@@ -12,6 +12,7 @@ public static class LocalizedTexts
         { "menu.play", ("jugar", "play") },
         { "menu.login", ("iniciar sesion", "login") },
         { "menu.signup", ("registrarse", "sign up") },
+        { "menu.guest", ("jugar como invitado", "play as guest") },
         { "menu.options", ("opciones", "options") },
         { "menu.about", ("acerca de", "about") },
         { "menu.exit", ("salir", "exit") },
@@ -20,13 +21,10 @@ public static class LocalizedTexts
         { "register.title", ("registro", "sign up") },
 
         // Recuperar contraseña (Orbitronio)
-        { "forgot.title", ("recuperar contrasena", "reset password") },
+        { "forgot.title", ("recuperar clave", "reset password") },
         { "forgot.send", ("pedir codigo", "get code") },
-        { "reset.title", ("nueva contrasena", "new password") },
+        { "reset.title", ("nueva clave", "new password") },
         { "reset.confirm", ("cambiar", "change") },
-
-        // Menú principal (Roboto)
-        { "menu.guest", ("JUGAR COMO INVITADO", "PLAY AS GUEST") },
 
         // Opciones (Orbitronio)
         { "options.music", ("musica", "music") },
@@ -50,29 +48,29 @@ public static class LocalizedTexts
         { "exit.yes", ("si", "yes") },
         { "exit.no", ("no", "no") },
 
-        // Login y registro (Roboto y LiberationSans)
-        { "login.userLabel", ("Correo o usuario", "Email or username") },
-        { "login.passwordLabel", ("Contraseña", "Password") },
-        { "login.noAccount", ("¿No tienes cuenta?", "No account?") },
-        { "login.remember", ("Recordar cuenta", "Remember me") },
-        { "register.usernameLabel", ("Usuario", "Username") },
-        { "register.emailLabel", ("Correo", "Email") },
-        { "register.haveAccount", ("¿Ya tienes cuenta?", "Have an account?") },
+        // Login y registro: etiquetas y enlaces en Orbitronio (sin eñes, tildes ni signos); lo que se escribe, en Roboto
+        { "login.userLabel", ("correo o usuario", "email or username") },
+        { "login.passwordLabel", ("clave", "password") },
+        { "login.noAccount", ("no tienes cuenta", "no account") },
+        { "login.remember", ("recordar cuenta", "remember me") },
+        { "register.usernameLabel", ("usuario", "username") },
+        { "register.emailLabel", ("correo", "email") },
+        { "register.haveAccount", ("ya tienes cuenta", "have an account") },
         { "placeholder.userOrEmail", ("correo o usuario", "email or username") },
-        { "placeholder.password", ("contraseña", "password") },
+        { "placeholder.password", ("clave", "password") },
         { "placeholder.username", ("usuario", "username") },
         { "placeholder.email", ("correo", "email") },
         { "placeholder.friendName", ("nombre de usuario", "username") },
 
-        // Recuperar contraseña (Roboto y LiberationSans)
-        { "login.forgotPassword", ("¿Olvidaste tu contraseña?", "Forgot password?") },
-        { "reset.codeLabel", ("Código", "Code") },
-        { "reset.newPasswordLabel", ("Contraseña nueva", "New password") },
-        { "reset.repeatLabel", ("Repite la contraseña", "Repeat password") },
-        { "reset.noCode", ("¿No te ha llegado?", "Didn't get it?") },
+        // Recuperar contraseña: igual, etiquetas en Orbitronio y placeholder en Roboto
+        { "login.forgotPassword", ("he olvidado la clave", "forgot password") },
+        { "reset.codeLabel", ("codigo", "code") },
+        { "reset.newPasswordLabel", ("clave nueva", "new password") },
+        { "reset.repeatLabel", ("repite la clave", "repeat password") },
+        { "reset.noCode", ("no te ha llegado", "no code yet") },
         { "placeholder.code", ("código de 6 cifras", "6 digit code") },
-        { "placeholder.newPassword", ("contraseña nueva", "new password") },
-        { "placeholder.repeatPassword", ("repite la contraseña", "repeat password") },
+        { "placeholder.newPassword", ("clave nueva", "new password") },
+        { "placeholder.repeatPassword", ("repite la clave", "repeat password") },
 
         // Ventana de escritura (botones en Orbitronio, nombre del campo en la fuente del campo)
         { "entry.accept", ("aceptar", "accept") },
@@ -131,6 +129,7 @@ public static class LocalizedTexts
         { "role.balanced", ("dron ia equilibrado", "balanced ai drone") },
         { "role.stealth", ("dron ia sigiloso", "stealth ai drone") },
         { "role.assault", ("dron ia de asalto", "assault ai drone") },
+        { "role.armored", ("dron ia blindado", "armored ai drone") },
         { "stat.attack", ("ataque", "attack") },
         { "stat.defense", ("defensa", "defense") },
         { "stat.fireRate", ("cadencia", "fire rate") },
@@ -185,8 +184,8 @@ public static class LocalizedTexts
         { "gameOver.restart", ("Reiniciar", "Restart") },
         { "gameOver.home", ("Inicio", "Menu") },
         { "gameOver.scores", ("Puntuaciones", "Scores") },
-        { "gameOver.wave", ("Oleada alcanzada {0}", "Wave reached {0}") },
-        { "gameOver.score", ("Puntos {0}", "Score {0}") },
+        { "gameOver.wave", ("oleada alcanzada {0}", "wave reached {0}") },
+        { "gameOver.score", ("puntos {0}", "score {0}") },
 
         // Ranking
         { "ranking.title", ("ranking", "ranking") },
@@ -194,7 +193,7 @@ public static class LocalizedTexts
         { "ranking.noSession", ("Ranking no disponible sin sesión iniciada.", "Log in to see the ranking.") },
         { "ranking.noResponse", ("No se pudo conectar con el servidor.", "Could not connect to the server.") },
         { "ranking.error", ("No se pudo cargar el ranking.", "Could not load the ranking.") },
-        { "ranking.wave", ("Oleada {0}", "Wave {0}") },
+        { "ranking.wave", ("oleada {0}", "wave {0}") },
     };
 
     // Mensajes que el backend devuelve en español y que el cliente enseña al jugador.
