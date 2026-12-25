@@ -135,6 +135,7 @@ public static class LocalizedTexts
 
         // Selección de personaje (Orbitronio)
         { "select.title", ("elige personaje", "choose character") },
+        { "select.diamonds", ("diamantes {0}", "diamonds {0}") },
         { "select.confirm", ("elegir", "select") },
         { "role.balanced", ("dron ia equilibrado", "balanced ai drone") },
         { "role.stealth", ("dron ia sigiloso", "stealth ai drone") },
@@ -196,6 +197,7 @@ public static class LocalizedTexts
         { "gameOver.scores", ("Puntuaciones", "Scores") },
         { "gameOver.wave", ("oleada alcanzada {0}", "wave reached {0}") },
         { "gameOver.score", ("puntos {0}", "score {0}") },
+        { "gameOver.diamonds", ("diamantes ganados {0}   total {1}", "diamonds earned {0}   total {1}") },
 
         // Ranking
         { "ranking.title", ("ranking", "ranking") },

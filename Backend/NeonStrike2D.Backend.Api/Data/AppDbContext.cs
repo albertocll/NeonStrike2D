@@ -20,6 +20,9 @@ public class AppDbContext : DbContext
         // Una cuenta de Google, un solo usuario (issue #75). Admite nulos.
         modelBuilder.Entity<User>().HasIndex(u => u.GoogleSubject).IsUnique();
 
+        // Dos cambios de saldo a la vez no se pisan (issue #201).
+        modelBuilder.Entity<User>().Property(u => u.Diamonds).IsConcurrencyToken();
+
         // GameSession — relaciones con User
         modelBuilder.Entity<GameSession>()
             .HasOne(g => g.Player1)

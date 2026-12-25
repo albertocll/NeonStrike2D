@@ -6797,6 +6797,7 @@ MonoBehaviour:
   infoPanel_Cyrus: {fileID: 1323665273}
   infoPanel_Nyx: {fileID: 1833890368}
   infoPanel_Atlas: {fileID: 1608774008}
+  titleText: {fileID: 1269078873}
 --- !u!1 &985192308
 GameObject:
   m_ObjectHideFlags: 0

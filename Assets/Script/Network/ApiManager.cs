@@ -101,8 +101,8 @@ public class ApiManager : MonoBehaviour
         return await GetAsync("/ranking");
     }
 
-    // GUARDAR RESULTADO
-    public async Task SaveMatchResultAsync(int userId, int bestWave, int score = 0)
+    // GUARDAR RESULTADO: devuelve los diamantes ganados y el saldo (issue #201), o null si no llega respuesta.
+    public async Task<MatchResultResponse> SaveMatchResultAsync(int userId, int bestWave, int score = 0)
     {
         var body = JsonUtility.ToJson(new MatchResultRequest
         {
@@ -110,7 +110,17 @@ public class ApiManager : MonoBehaviour
             bestWave = bestWave,
             score = score
         });
-        await PostAsync("/match/result", body, NetworkManager.Instance.Token);
+        var result = await PostAsync("/match/result", body, NetworkManager.Instance.Token);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<MatchResultResponse>(result);
+    }
+
+    // SALDO DE DIAMANTES (issue #201): null si no hay sesión o falla la red.
+    public async Task<int?> GetDiamondsAsync()
+    {
+        if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token)) return null;
+        var result = await GetAsync("/me/diamonds", NetworkManager.Instance.Token);
+        if (string.IsNullOrEmpty(result)) return null;
+        return JsonUtility.FromJson<DiamondsResponse>(result).diamonds;
     }
 
     // AMIGOS
@@ -210,6 +220,8 @@ public class ApiManager : MonoBehaviour
 [Serializable] public class ResetPasswordRequest { public string email; public string code; public string newPassword; }
 [Serializable] public class RankingEntry { public int userId; public string username; public int bestWave; public int score; }
 [Serializable] public class RankingList { public RankingEntry[] items; }
+[Serializable] public class MatchResultResponse { public bool success; public int diamondsEarned; public int diamonds; }
+[Serializable] public class DiamondsResponse { public int diamonds; }
 [Serializable] public class MatchResultRequest { public int userId; public int bestWave; public int score; }
 [Serializable] public class FriendRequestResponse { public bool success; public string message; public string code; }
 [Serializable] public class OnlineFriendsResponse { public string[] items; }

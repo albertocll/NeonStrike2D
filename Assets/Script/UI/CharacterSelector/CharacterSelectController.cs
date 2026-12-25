@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -8,6 +9,40 @@ public class CharacterSelectController : MonoBehaviour
     public GameObject infoPanel_Cyrus;
     public GameObject infoPanel_Nyx;
     public GameObject infoPanel_Atlas;
+
+    [Header("Diamantes (issue #201)")]
+    [SerializeField] private TMP_Text titleText;
+
+    private TMP_Text diamondsText;
+
+    private async void Start()
+    {
+        if (ApiManager.Instance == null) return;
+        int? diamonds = await ApiManager.Instance.GetDiamondsAsync();
+        if (this != null && diamonds.HasValue) ShowDiamonds(diamonds.Value);
+    }
+
+    // Saldo arriba a la derecha, con la fuente del título. Sin sesión no aparece.
+    public void ShowDiamonds(int amount)
+    {
+        if (titleText == null) return;
+        if (diamondsText == null)
+        {
+            diamondsText = Instantiate(titleText, titleText.canvas.rootCanvas.transform);
+            diamondsText.name = "DiamondsText";
+            if (diamondsText.TryGetComponent(out LocalizedText localized)) Destroy(localized);
+            // Justo encima del título y debajo de los paneles.
+            diamondsText.transform.SetSiblingIndex(titleText.transform.parent.GetSiblingIndex() + 1);
+            var rect = diamondsText.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+            rect.anchoredPosition = new Vector2(-40f, -40f);
+            rect.sizeDelta = new Vector2(700f, 60f);
+            diamondsText.fontSize = 44f;
+            diamondsText.alignment = TextAlignmentOptions.MidlineRight;
+            diamondsText.color = new Color(0f, 0.898f, 1f, 1f);
+        }
+        diamondsText.text = LanguageManager.Format("select.diamonds", HudNumberFont.Wrap(amount));
+    }
 
     public void ClickViolet() => ShowPanel(infoPanel_Violet);
     public void ClickCyrus()  => ShowPanel(infoPanel_Cyrus);
