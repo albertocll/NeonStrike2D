@@ -131,6 +131,7 @@ public static class LocalizedTexts
         { "role.balanced", ("dron ia equilibrado", "balanced ai drone") },
         { "role.stealth", ("dron ia sigiloso", "stealth ai drone") },
         { "role.assault", ("dron ia de asalto", "assault ai drone") },
+        { "role.armored", ("dron ia blindado", "armored ai drone") },
         { "stat.attack", ("ataque", "attack") },
         { "stat.defense", ("defensa", "defense") },
         { "stat.fireRate", ("cadencia", "fire rate") },

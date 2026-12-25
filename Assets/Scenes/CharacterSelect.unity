@@ -4900,7 +4900,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: stealth ai drone
+  m_text: armored ai drone
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: aafe486941561564a87198d94558ae96, type: 2}
   m_sharedMaterial: {fileID: 2495246231579776681, guid: aafe486941561564a87198d94558ae96, type: 2}
@@ -4992,7 +4992,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 66a98b90f921069409c28c79c324357f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: NeonStrike2D::LocalizedText
-  key: role.stealth
+  key: role.armored
 --- !u!1001 &729305220
 PrefabInstance:
   m_ObjectHideFlags: 0
