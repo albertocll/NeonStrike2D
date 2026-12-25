@@ -172,7 +172,7 @@ public class BossHealthBarUI : MonoBehaviour
             rt.anchoredPosition = new Vector2(0f, -6f);
             rt.sizeDelta = new Vector2(-20f, panelHeight - barHeight - 16f);
             bannerText.fontSize = nameFontSize;
-            bannerText.alignment = TextAlignmentOptions.Left;
+            bannerText.alignment = TextAlignmentOptions.MidlineLeft;
         }
     }
 
@@ -205,7 +205,7 @@ public class BossHealthBarUI : MonoBehaviour
         introText.fontSize = introFontSize;
         introText.fontStyle = FontStyles.Bold;
         introText.color = introColor;
-        introText.alignment = TextAlignmentOptions.Center;
+        introText.alignment = TextAlignmentOptions.Midline;
         introText.textWrappingMode = TextWrappingModes.NoWrap;
         introText.raycastTarget = false;
 

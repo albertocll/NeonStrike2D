@@ -54,10 +54,10 @@ public class GameOverUI : MonoBehaviour
             gameOverPanel.SetActive(true);
 
         if (waveReachedText != null && waveManager != null)
-            waveReachedText.text = LanguageManager.Format("gameOver.wave", waveManager.CurrentWave);
+            waveReachedText.text = LanguageManager.Format("gameOver.wave", HudNumberFont.Wrap(waveManager.CurrentWave));
 
         if (scoreReachedText != null && ScoreManager.Instance != null)
-            scoreReachedText.text = LanguageManager.Format("gameOver.score", ScoreManager.Instance.CurrentScore);
+            scoreReachedText.text = LanguageManager.Format("gameOver.score", HudNumberFont.Wrap(ScoreManager.Instance.CurrentScore));
 
         if (rankingUI != null)
             rankingUI.Show();

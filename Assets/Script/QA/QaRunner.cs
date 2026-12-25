@@ -258,7 +258,54 @@ public class QaRunner : MonoBehaviour
             if (rect.width <= 0f || text.textBounds.size.x <= rect.width + 2f) continue;
             Note($"AVISO {shot}: \"{text.text}\" no cabe en {text.transform.parent?.name}/{text.name}");
         }
+        CheckGlyphs(shot);
+        CheckAlignment(shot);
     }
+
+    // Letras que la fuente no tiene (saldrían como símbolos raros) y fuentes que no son del juego.
+    private void CheckGlyphs(string shot)
+    {
+        foreach (TMP_Text text in FindObjectsByType<TMP_Text>(FindObjectsSortMode.None))
+        {
+            if (string.IsNullOrWhiteSpace(text.text) || text.font == null) continue;
+            string where = $"{text.transform.parent?.name}/{text.name}";
+            if (!text.font.name.Contains("Orbitronio") && !text.font.name.Contains("Roboto"))
+                Fail($"{shot}: {where} usa la fuente {text.font.name}");
+            string missing = new string(text.GetParsedText()
+                .Where(c => c > ' ' && c != '\u200B' && c != '\u00A0' && !text.font.HasCharacter(c, true, true)).Distinct().ToArray());
+            if (missing.Length > 0) Fail($"{shot}: {where} no puede pintar \"{missing}\"");
+        }
+    }
+
+    // Texto centrado en su botón y etiqueta a la altura de su casilla.
+    private void CheckAlignment(string shot)
+    {
+        const float Tolerance = 4f;
+        foreach (UnityEngine.UI.Button button in FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None))
+        {
+            TMP_Text text = button.GetComponentInChildren<TMP_Text>();
+            if (text == null || text.transform == button.transform || string.IsNullOrWhiteSpace(text.text)) continue;
+            Vector2 off = Offset(text, (RectTransform)button.transform);
+            if (Mathf.Abs(off.x) > Tolerance || Mathf.Abs(off.y) > Tolerance)
+                Fail($"{shot}: \"{text.text}\" descentrado {off.x:0.#},{off.y:0.#} en {button.name}");
+        }
+        foreach (UnityEngine.UI.Toggle toggle in FindObjectsByType<UnityEngine.UI.Toggle>(FindObjectsSortMode.None))
+        {
+            TMP_Text text = toggle.GetComponentInChildren<TMP_Text>();
+            if (text == null || toggle.targetGraphic == null) continue;
+            float y = Offset(text, toggle.targetGraphic.rectTransform).y;
+            if (Mathf.Abs(y) > Tolerance) Fail($"{shot}: \"{text.text}\" desalineado {y:0.#} de su casilla");
+        }
+    }
+
+    // Distancia del centro del dibujo del texto al centro de la caja, en unidades de la caja.
+    private static Vector2 Offset(TMP_Text text, RectTransform box)
+    {
+        Vector3 center = box.InverseTransformPoint(text.transform.TransformPoint(text.textBounds.center));
+        return (Vector2)center - box.rect.center;
+    }
+
+    private void Fail(string what) => Check(what, false);
 
     private static PlayerHealth LocalPlayer() =>
         FindObjectsByType<PlayerHealth>(FindObjectsSortMode.None).FirstOrDefault(p => !p.IsRemoteProxy);

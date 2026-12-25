@@ -89,7 +89,7 @@ public class PasswordRecoveryUI : MonoBehaviour
         var link = Instantiate(template, loginPanel);
         link.name = "TextForgotPassword";
         MenuUiFactory.SetKey(link, "login.forgotPassword");
-        link.alignment = TextAlignmentOptions.Center;
+        link.alignment = TextAlignmentOptions.Midline;
         link.textWrappingMode = TextWrappingModes.NoWrap;
         link.enableAutoSizing = true;
         link.fontSizeMax = template.fontSize;

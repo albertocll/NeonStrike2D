@@ -19,7 +19,7 @@ public class RankingRow : MonoBehaviour
         Set(positionText, $"#{position}", TextAlignmentOptions.Center, Cyan);
         Set(usernameText, username, TextAlignmentOptions.Left, Color.white);
         Set(scoreText, score.ToString(), TextAlignmentOptions.Right, Magenta);
-        Set(bestWaveText, LanguageManager.Format("ranking.wave", bestWave), TextAlignmentOptions.Right, Light);
+        Set(bestWaveText, LanguageManager.Format("ranking.wave", HudNumberFont.Wrap(bestWave)), TextAlignmentOptions.MidlineRight, Light);
     }
 
     private static void Set(TextMeshProUGUI text, string value, TextAlignmentOptions alignment, Color color)
