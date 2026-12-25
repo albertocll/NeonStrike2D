@@ -8,6 +8,9 @@ using UnityEngine.UI;
 // de registro con un solo campo, que sale con el nombre propuesto por el servidor ya escrito.
 public class ChooseUsernamePanel : MonoBehaviour
 {
+    // El campo baja para quedar centrado entre el título y el botón.
+    private const float FieldOffset = 116f;
+
     private MenuManager menu;
     private GameObject panel;
     private TMP_InputField input;
@@ -31,8 +34,11 @@ public class ChooseUsernamePanel : MonoBehaviour
             switch (child.name.Trim())
             {
                 case "TextTitle": MenuUiFactory.SetKey(child.GetComponent<TMP_Text>(), "username.title"); break;
-                case "InputUsername": input = child.GetComponent<TMP_InputField>(); break;
-                case "TextLabelUsername": break;
+                case "InputUsername":
+                    input = child.GetComponent<TMP_InputField>();
+                    ((RectTransform)child).anchoredPosition += Vector2.down * FieldOffset;
+                    break;
+                case "TextLabelUsername": ((RectTransform)child).anchoredPosition += Vector2.down * FieldOffset; break;
                 case "TextFeedbackRegister": feedback = child.GetComponent<TMP_Text>(); break;
                 case "ButtonRegister": confirm = child.GetComponent<Button>(); break;
                 // Sin cerrar ni volver: hay que confirmar un nombre, aunque sea el propuesto.

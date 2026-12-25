@@ -41,7 +41,7 @@ public class LoginUI : MonoBehaviour
     private Button buttonGoogle;
     private ChooseUsernamePanel chooseUsername;
 
-    private static readonly Vector2 GoogleButtonPosition = new Vector2(0f, -418f);
+    private static readonly Vector2 GoogleButtonPosition = new Vector2(0f, -236f);
     private static readonly Vector2 GoogleButtonSize = new Vector2(270f, 60f);
 
     private const string KEY_EMAIL = "remembered_email";
@@ -88,7 +88,7 @@ public class LoginUI : MonoBehaviour
             (c < 128 && (char.IsLetterOrDigit(c) || c == '_')) ? c : '\0';
     }
 
-    // Botón oficial de Google al pie del panel de login. Solo en Android y con el ID de cliente puesto;
+    // Botón oficial de Google debajo del login normal. Solo en Android y con el ID de cliente puesto;
     // en el Editor se enseña siempre para revisar el diseño.
     private void BuildGoogle()
     {
@@ -106,9 +106,18 @@ public class LoginUI : MonoBehaviour
         buttonGoogle = go.GetComponent<Button>();
         buttonGoogle.onClick.AddListener(OnGoogleClicked);
 
+        // Hueco para el botón: el mensaje y el enlace de registro bajan.
+        MoveDown(textFeedbackLogin.rectTransform, 74f);
+        MoveDown((RectTransform)buttonGoToRegister.transform, 58f);
+        foreach (Transform child in inputEmail.transform.parent)
+            if (child.name.Trim() == "TextNoAccount") MoveDown((RectTransform)child, 62f);
+
         chooseUsername = gameObject.AddComponent<ChooseUsernamePanel>();
         chooseUsername.Build(menuManager, inputEmailReg.transform.parent.gameObject);
     }
+
+    private static void MoveDown(RectTransform rect, float distance) =>
+        rect.anchoredPosition += Vector2.down * distance;
 
     // Pide el id_token al sistema y lo cambia en el servidor por el mismo token que el login normal.
     // "Recordar cuenta" y cerrar sesión funcionan igual.
