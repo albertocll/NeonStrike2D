@@ -39,6 +39,11 @@ public static class HudStyle
                 Field<WaveManager>("waveText"),
             };
 
+            // Cajas con sitio para puntuaciones largas y oleadas de dos cifras.
+            Box(texts[0], 0f, 360f, HorizontalAlignmentOptions.Left);
+            Box(texts[1], 0f, 420f, HorizontalAlignmentOptions.Left);
+            Box(texts[2], 1f, 420f, HorizontalAlignmentOptions.Right);
+
             Canvas canvas = null;
             foreach (var t in texts)
             {
@@ -71,6 +76,18 @@ public static class HudStyle
             EditorSceneManager.OpenScene(original, OpenSceneMode.Single);
 
         Debug.Log("[HUD] Etiquetas en Orbitronio y cifras en Roboto en los siete niveles.");
+    }
+
+    // Ensancha la caja sin mover el borde al que va pegado el texto (0 izquierdo, 1 derecho).
+    private static void Box(TMP_Text text, float edge, float width, HorizontalAlignmentOptions alignment)
+    {
+        if (text == null) return;
+        RectTransform rt = text.rectTransform;
+        float fixedX = rt.anchoredPosition.x + (edge - 0.5f) * rt.sizeDelta.x;
+        rt.sizeDelta = new Vector2(width, 60f);
+        rt.anchoredPosition = new Vector2(fixedX - (edge - 0.5f) * width, rt.anchoredPosition.y);
+        text.horizontalAlignment = alignment;
+        Dirty(rt);
     }
 
     private static TMP_Text Field<T>(string field) where T : Component
