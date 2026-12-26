@@ -29,6 +29,13 @@ public class BuildAndroidQa : IPostGenerateGradleAndroidProject
         EditorApplication.isPlaying = true;
     }
 
+    [MenuItem("NeonStrike2D/Grabar partida para redes")]
+    public static void RunCapture()
+    {
+        SessionState.SetBool(GameplayCapture.EditorFlag, true);
+        EditorApplication.isPlaying = true;
+    }
+
     private static void Build(BuildOptions options)
     {
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
