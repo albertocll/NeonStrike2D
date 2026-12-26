@@ -214,6 +214,23 @@ namespace NeonStrike2D.Backend.Api.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("NeonStrike2D.Backend.Api.Models.UserSkin", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SkinId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("UnlockedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "SkinId");
+
+                    b.ToTable("UserSkins");
+                });
+
             modelBuilder.Entity("NeonStrike2D.Backend.Api.Models.Friendship", b =>
                 {
                     b.HasOne("NeonStrike2D.Backend.Api.Models.User", "Addressee")
@@ -284,6 +301,17 @@ namespace NeonStrike2D.Backend.Api.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("NeonStrike2D.Backend.Api.Models.UserSkin", b =>
+                {
+                    b.HasOne("NeonStrike2D.Backend.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("User");
                 });
