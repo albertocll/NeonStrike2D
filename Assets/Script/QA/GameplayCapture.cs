@@ -26,6 +26,8 @@ public class GameplayCapture : MonoBehaviour
     private Transform boss;
     private IBoss bossInfo;
     private bool immortal = true;
+    private bool fighting;
+    private Rect? arena;
     private float bossHealth = 1f;
     private float side = 1f;
     private Vector2 smooth;
@@ -58,27 +60,30 @@ public class GameplayCapture : MonoBehaviour
             float limit = Time.realtimeSinceStartup + 40f;
             while (boss == null && Time.realtimeSinceStartup < limit) yield return null;
             if (boss == null) { log.Add($"{level.sceneName}: sin jefe"); continue; }
-            yield return new WaitForSeconds(1.5f);
-            yield return Record($"{level.bossWave:00}-{level.sceneName}-a", 6f);
+            limit = Time.realtimeSinceStartup + 20f;
+            while (!fighting && Time.realtimeSinceStartup < limit) yield return null;
+            yield return Record($"{level.bossWave:00}-{level.sceneName}-a", 7f);
 
-            // Fase final del jefe y su muerte.
-            yield return Hurt(0.25f);
-            yield return Record($"{level.bossWave:00}-{level.sceneName}-b", 5f);
+            // Fase final del jefe y su muerte, con potenciadores.
+            yield return Hurt(0.2f);
+            PowerUps(true);
+            yield return Record($"{level.bossWave:00}-{level.sceneName}-b", 9f, () => bossHealth <= 0f, 1.3f);
             yield return Hurt(0f);
         }
 
         LevelData hive = levels.First(l => l.sceneName == "DroneHive");
         yield return Load(hive, 36);
-        yield return new WaitForSeconds(5f);
-        yield return Record("oleada-DroneHive", 7f);
+        PowerUps(true);
+        yield return new WaitForSeconds(3f);
+        yield return Record("oleada-DroneHive", 9f);
 
         LevelData core = levels.First(l => l.sceneName == "CoreChamber");
         yield return Load(core, core.bossWave - 1);
         float wait = Time.realtimeSinceStartup + 40f;
         while (boss == null && Time.realtimeSinceStartup < wait) yield return null;
-        yield return new WaitForSeconds(2f);
+        while (!fighting && Time.realtimeSinceStartup < wait) yield return null;
         immortal = false;
-        yield return Record("muerte-CoreChamber", 12f, () => player == null || player.IsDead, 0.55f);
+        yield return Record("muerte-CoreChamber", 14f, () => player == null || player.IsDead, 0.55f);
 
         BossEvents.OnBossSpawned -= OnBoss;
         Time.timeScale = 1f;
@@ -92,6 +97,8 @@ public class GameplayCapture : MonoBehaviour
         bossInfo = spawned;
         boss = ((MonoBehaviour)spawned).transform;
         bossHealth = 1f;
+        fighting = false;
+        spawned.OnCombatStarted += () => fighting = true;
         spawned.OnHealthChanged += value => bossHealth = value;
     }
 
@@ -111,6 +118,10 @@ public class GameplayCapture : MonoBehaviour
 
         player = FindObjectsByType<PlayerHealth>(FindObjectsSortMode.None).First(p => !p.IsRemoteProxy);
         stick = FindFirstObjectByType<Joystick>();
+        arena = PlayerController.FindArenaInner(SceneManager.GetActiveScene());
+        // En el Editor el disparo espera una tecla; en el móvil es automático.
+        typeof(WeaponController).GetField("requireFireKeyOnDesktop", BindingFlags.NonPublic | BindingFlags.Instance)
+            .SetValue(player.GetComponent<WeaponController>(), false);
         GameObject copy = Instantiate(Camera.main.gameObject);
         copy.tag = "Untagged";
         Destroy(copy.GetComponent<AudioListener>());
@@ -118,6 +129,14 @@ public class GameplayCapture : MonoBehaviour
         view.targetTexture = target;
         view.orthographicSize = ViewSize;
         view.aspect = (float)Width / Height;
+    }
+
+    // Disparo triple y arma pesada, los mismos potenciadores que se recogen jugando.
+    private void PowerUps(bool active)
+    {
+        var weapon = player.GetComponent<WeaponController>();
+        weapon.SetTripleShot(active, 15f);
+        weapon.SetHeavyWeapon(active, 1.5f, 1);
     }
 
     // Baja la vida del jefe a base de golpes normales hasta la fracción pedida.
@@ -171,7 +190,11 @@ public class GameplayCapture : MonoBehaviour
         if (Mathf.Abs(away.x) > 2.2f) side = -Mathf.Sign(away.x);
         else if (UnityEngine.Random.value < 0.012f) side = -side;
 
-        Vector2 goal = center + new Vector2(side * 1.8f, away.y >= 0f ? 3.6f : -3.6f);
+        // En vertical, por el lado del jefe con más sitio. Sin inmortalidad, acaba yendo a por él.
+        float middle = arena.HasValue ? arena.Value.center.y : center.y;
+        Vector2 goal = immortal
+            ? center + new Vector2(side * 1.9f, center.y >= middle ? -4.6f : 4.6f)
+            : center + new Vector2(side * 1.2f, center.y >= middle ? -2f : 2f);
         Vector2 move = Vector2.ClampMagnitude(goal - me, 1f);
         foreach (Bullet bullet in FindObjectsByType<Bullet>(FindObjectsSortMode.None))
         {
@@ -196,6 +219,8 @@ public class GameplayCapture : MonoBehaviour
         Vector3 at = view.transform.position;
         at.x = Mathf.Lerp(at.x, focus.x, 0.12f);
         if (Mathf.Abs(at.x - focus.x) > 4f) at.x = focus.x;
+        float half = ViewSize * Width / Height;
+        if (arena.HasValue) at.x = Mathf.Clamp(at.x, arena.Value.xMin + half - 0.6f, arena.Value.xMax - half + 0.6f);
         at.y = main != null ? main.transform.position.y : focus.y;
         view.transform.position = at;
     }
