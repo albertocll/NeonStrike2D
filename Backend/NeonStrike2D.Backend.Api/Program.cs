@@ -452,6 +452,48 @@ app.MapGet("/me/diamonds", async (ClaimsPrincipal user, AppDbContext db) =>
     return Results.Ok(new { Diamonds = await db.Users.Where(u => u.Id == userId).Select(u => u.Diamonds).FirstAsync() });
 }).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
 
+// Tienda de skins (issue #115): catálogo con lo que ya tiene el jugador y su saldo.
+app.MapGet("/shop/skins", async (ClaimsPrincipal user, AppDbContext db) =>
+{
+    var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var owned = await db.UserSkins.Where(s => s.UserId == userId).Select(s => s.SkinId).ToListAsync();
+    var diamonds = await db.Users.Where(u => u.Id == userId).Select(u => u.Diamonds).FirstAsync();
+    return Results.Ok(new
+    {
+        Diamonds = diamonds,
+        Skins = SkinCatalog.All.Select(s => new { s.Id, s.Character, s.Price, Owned = owned.Contains(s.Id) })
+    });
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
+
+app.MapPost("/shop/skins/unlock", async (UnlockSkinRequest request, ClaimsPrincipal user, AppDbContext db) =>
+{
+    static IResult Error(string message, string code) => Results.BadRequest(new { Success = false, Message = message, Code = code });
+
+    var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var skin = SkinCatalog.Find(request.SkinId);
+    if (skin == null)
+        return Error("Esa skin no existe.", ErrorCodes.SkinNotFound);
+    if (await db.UserSkins.AnyAsync(s => s.UserId == userId && s.SkinId == skin.Id))
+        return Error("Ya tienes esa skin.", ErrorCodes.SkinAlreadyOwned);
+
+    // La skin y el cobro se guardan juntos: o los dos o ninguno.
+    db.UserSkins.Add(new UserSkin { UserId = userId, SkinId = skin.Id });
+    int? diamonds;
+    try
+    {
+        diamonds = await DiamondRules.ChangeAsync(db, userId, -skin.Price);
+    }
+    catch (DbUpdateException e) when (e is not DbUpdateConcurrencyException)
+    {
+        // Dos compras iguales a la vez: la segunda choca con la clave y no cobra.
+        return Error("Ya tienes esa skin.", ErrorCodes.SkinAlreadyOwned);
+    }
+
+    return diamonds == null
+        ? Error("No tienes diamantes suficientes.", ErrorCodes.NotEnoughDiamonds)
+        : Results.Ok(new { Success = true, SkinId = skin.Id, Diamonds = diamonds });
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
+
 app.MapGet("/ranking", async (AppDbContext db) =>
 {
     var ranking = await db.GameResults
