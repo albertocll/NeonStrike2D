@@ -200,6 +200,7 @@ public abstract class BossBase : MonoBehaviour, IDamageable, IBoss, IRemoteBoss
         StopAllCoroutines();
 
         SFXManager.Instance?.PlayEnemyDeath();
+        ImpactFx.BossDown();
         if (AwardScore && ScoreManager.Instance != null)
             ScoreManager.Instance.AddScore(scoreValue);
 
