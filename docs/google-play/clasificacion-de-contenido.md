@@ -68,7 +68,7 @@ explotan y desaparecen.
 |---|---|
 | ¿Los usuarios pueden comunicarse o intercambiar contenido entre ellos (texto, voz, imágenes)? | **No**: hay lista de amigos, invitaciones y cooperativo online, pero sin chat ni contenido creado por los usuarios. El nombre de usuario se ve en el ranking y en las listas de amigos |
 | ¿Se comparte la ubicación del usuario con otros usuarios? | **No** |
-| ¿Se pueden comprar productos digitales? | **No** |
+| ¿Se pueden comprar productos digitales? | **Sí**: una compra única (`version_completa`) que desbloquea a Cyrus, Atlas y Nyx. Sin cajas de botín ni compras al azar |
 | ¿Es un navegador web o un buscador? | **No** |
 | ¿Es una aplicación de noticias o educativa? | **No** |
 

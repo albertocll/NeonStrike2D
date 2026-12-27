@@ -15,8 +15,17 @@ public class CharacterSelectController : MonoBehaviour
 
     private TMP_Text diamondsText;
 
+    private void Awake()
+    {
+        CharacterLock.Attach(infoPanel_Cyrus, "Cyrus");
+        CharacterLock.Attach(infoPanel_Nyx, "Nyx");
+        CharacterLock.Attach(infoPanel_Atlas, "Atlas");
+    }
+
     private async void Start()
     {
+        FullVersionStore.Connect();
+
         if (ApiManager.Instance == null) return;
         int? diamonds = await ApiManager.Instance.GetDiamondsAsync();
         if (this != null && diamonds.HasValue) ShowDiamonds(diamonds.Value);
@@ -64,6 +73,12 @@ public class CharacterSelectController : MonoBehaviour
 
     private void Deploy(string characterName)
     {
+        if (!FullVersion.CanPlay(characterName))
+        {
+            FullVersionStore.Buy();
+            return;
+        }
+
         GameData.SelectedCharacter = characterName;
 
         if (!string.IsNullOrEmpty(GameData.RoomId))
