@@ -6,11 +6,11 @@ using UnityEngine;
 public class CharacterLock : MonoBehaviour
 {
     // Medidas dentro del panel de 600 de alto: las barras acaban en -90 y el borde interior está en -268.
-    // El botón ocupa de -101 a -189 y la frase, de -210 a -240.
+    // El botón ocupa de -109 a -197 y la frase, de -214 a -244.
     private const float LockedWidth = 470f;
     private const float LockedScale = 1.15f;
-    private const float LockedY = -145f;
-    private const float NoteY = -223f;
+    private const float LockedY = -153f;
+    private const float NoteY = -227f;
 
     private TMP_Text label;
     private TMP_Text note;
