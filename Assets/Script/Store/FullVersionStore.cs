@@ -25,7 +25,8 @@ public static class FullVersionStore
     public static State Current { get; private set; } = State.Offline;
 
     // Precio en la moneda del jugador, tal como lo da Google Play. Vacío si aún no se conoce.
-    public static string Price => product?.metadata?.localizedPriceString ?? "";
+    // La tienda falsa del editor siempre dice $0.01: ahí se enseña el precio de verdad.
+    public static string Price => Application.isEditor ? "2,99 €" : product?.metadata?.localizedPriceString ?? "";
 
     // Fuera de Android, Unity usa una tienda falsa que regalaría la compra: solo vale en el editor.
     public static bool Supported => Application.platform == RuntimePlatform.Android || Application.isEditor;

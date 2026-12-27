@@ -5,9 +5,12 @@ using UnityEngine;
 // compra; al desbloquearla vuelve a ser el botón de siempre.
 public class CharacterLock : MonoBehaviour
 {
-    private const float LockedWidth = 560f;
-    private const float LockedRise = 20f; // sube un poco el botón para que la nota no toque el borde
-    private const float NoteGap = 54f;
+    // Medidas dentro del panel de 600 de alto: las barras acaban en -90 y el borde interior está en -268.
+    // El botón ocupa de -101 a -189 y la frase, de -210 a -240.
+    private const float LockedWidth = 470f;
+    private const float LockedScale = 1.15f;
+    private const float LockedY = -145f;
+    private const float NoteY = -223f;
 
     private TMP_Text label;
     private TMP_Text note;
@@ -15,6 +18,7 @@ public class CharacterLock : MonoBehaviour
     private RectTransform rect;
     private float normalWidth;
     private Vector2 normalPosition;
+    private Vector3 normalScale;
 
     // El botón ya está en la escena, dentro del panel de cada personaje.
     public static void Attach(GameObject panel, string character)
@@ -30,6 +34,7 @@ public class CharacterLock : MonoBehaviour
         rect = (RectTransform)transform;
         normalWidth = rect.sizeDelta.x;
         normalPosition = rect.anchoredPosition;
+        normalScale = rect.localScale;
         label = GetComponentInChildren<TMP_Text>(true);
         localized = label.GetComponent<LocalizedText>();
 
@@ -41,7 +46,7 @@ public class CharacterLock : MonoBehaviour
         noteRect.anchorMin = rect.anchorMin;
         noteRect.anchorMax = rect.anchorMax;
         noteRect.pivot = rect.pivot;
-        noteRect.anchoredPosition = normalPosition + new Vector2(0f, LockedRise - NoteGap);
+        noteRect.anchoredPosition = new Vector2(normalPosition.x, NoteY);
         noteRect.sizeDelta = new Vector2(840f, 34f);
         note.fontSize = 32f;
         note.enableAutoSizing = false;
@@ -72,7 +77,8 @@ public class CharacterLock : MonoBehaviour
         bool owned = FullVersion.Owned;
         note.gameObject.SetActive(!owned);
         rect.sizeDelta = new Vector2(owned ? normalWidth : LockedWidth, rect.sizeDelta.y);
-        rect.anchoredPosition = owned ? normalPosition : normalPosition + new Vector2(0f, LockedRise);
+        rect.anchoredPosition = owned ? normalPosition : new Vector2(normalPosition.x, LockedY);
+        rect.localScale = owned ? normalScale : new Vector3(LockedScale, LockedScale, 1f);
 
         // Su texto traducido se apaga mientras está cerrado, o volvería a poner "elegir" encima.
         if (localized != null) localized.enabled = owned;
