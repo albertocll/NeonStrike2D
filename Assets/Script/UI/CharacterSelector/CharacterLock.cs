@@ -6,12 +6,15 @@ using UnityEngine;
 public class CharacterLock : MonoBehaviour
 {
     private const float LockedWidth = 560f;
+    private const float LockedRise = 20f; // sube un poco el botón para que la nota no toque el borde
+    private const float NoteGap = 54f;
 
     private TMP_Text label;
     private TMP_Text note;
     private LocalizedText localized;
     private RectTransform rect;
     private float normalWidth;
+    private Vector2 normalPosition;
 
     // El botón ya está en la escena, dentro del panel de cada personaje.
     public static void Attach(GameObject panel, string character)
@@ -26,6 +29,7 @@ public class CharacterLock : MonoBehaviour
     {
         rect = (RectTransform)transform;
         normalWidth = rect.sizeDelta.x;
+        normalPosition = rect.anchoredPosition;
         label = GetComponentInChildren<TMP_Text>(true);
         localized = label.GetComponent<LocalizedText>();
 
@@ -37,7 +41,7 @@ public class CharacterLock : MonoBehaviour
         noteRect.anchorMin = rect.anchorMin;
         noteRect.anchorMax = rect.anchorMax;
         noteRect.pivot = rect.pivot;
-        noteRect.anchoredPosition = rect.anchoredPosition + new Vector2(0f, -60f);
+        noteRect.anchoredPosition = normalPosition + new Vector2(0f, LockedRise - NoteGap);
         noteRect.sizeDelta = new Vector2(840f, 34f);
         note.fontSize = 22f;
         note.color = Color.white;
@@ -67,6 +71,7 @@ public class CharacterLock : MonoBehaviour
         bool owned = FullVersion.Owned;
         note.gameObject.SetActive(!owned);
         rect.sizeDelta = new Vector2(owned ? normalWidth : LockedWidth, rect.sizeDelta.y);
+        rect.anchoredPosition = owned ? normalPosition : normalPosition + new Vector2(0f, LockedRise);
 
         // Su texto traducido se apaga mientras está cerrado, o volvería a poner "elegir" encima.
         if (localized != null) localized.enabled = owned;
