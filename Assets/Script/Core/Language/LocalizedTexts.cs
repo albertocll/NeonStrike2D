@@ -138,7 +138,7 @@ public static class LocalizedTexts
         { "select.diamonds", ("diamantes {0}", "diamonds {0}") },
         { "select.confirm", ("elegir", "select") },
         { "full.buy", ("desbloquear {0}", "unlock {0}") },
-        { "full.note", ("un solo pago desbloquea a cyrus nyx y atlas", "one payment unlocks cyrus nyx and atlas") },
+        { "full.note", ("Un solo pago desbloquea a Cyrus, Nyx y Atlas", "One payment unlocks Cyrus, Nyx and Atlas") },
         { "full.connecting", ("abriendo tienda", "opening store") },
         { "full.buying", ("comprando", "purchasing") },
         { "full.pending", ("pago pendiente", "payment pending") },

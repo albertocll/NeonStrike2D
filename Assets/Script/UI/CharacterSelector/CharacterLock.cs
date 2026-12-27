@@ -33,7 +33,7 @@ public class CharacterLock : MonoBehaviour
         label = GetComponentInChildren<TMP_Text>(true);
         localized = label.GetComponent<LocalizedText>();
 
-        // Explicación debajo del botón, con su misma letra.
+        // Explicación debajo del botón.
         note = Instantiate(label, transform.parent);
         note.name = "FullVersionNote";
         if (note.TryGetComponent(out LocalizedText copy)) Destroy(copy);
@@ -43,7 +43,8 @@ public class CharacterLock : MonoBehaviour
         noteRect.pivot = rect.pivot;
         noteRect.anchoredPosition = normalPosition + new Vector2(0f, LockedRise - NoteGap);
         noteRect.sizeDelta = new Vector2(840f, 34f);
-        note.fontSize = 22f;
+        note.fontSize = 32f;
+        note.enableAutoSizing = false;
         note.color = Color.white;
         note.raycastTarget = false;
         Refresh();
@@ -81,7 +82,7 @@ public class CharacterLock : MonoBehaviour
             return;
         }
         label.text = LockedText();
-        note.text = LanguageManager.Get("full.note");
+        note.text = HudNumberFont.WrapAll(LanguageManager.Get("full.note")); // frase larga: en Roboto, que se lee
     }
 
     private static string LockedText()
