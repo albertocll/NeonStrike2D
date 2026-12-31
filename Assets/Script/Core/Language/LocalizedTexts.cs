@@ -141,6 +141,27 @@ public static class LocalizedTexts
         { "role.stealth", ("dron ia sigiloso", "stealth ai drone") },
         { "role.assault", ("dron ia de asalto", "assault ai drone") },
         { "role.armored", ("dron ia blindado", "armored ai drone") },
+
+        // Tienda de skins (issue #115)
+        { "shop.title", ("tienda de skins", "skin shop") },
+        { "shop.buy", ("comprar {0}", "buy {0}") },
+        { "shop.equip", ("equipar", "equip") },
+        { "shop.equipped", ("equipada", "equipped") },
+        { "shop.loading", ("cargando tienda", "loading shop") },
+        { "shop.offline", ("sin conexión con la tienda", "store offline") },
+        { "shop.error", ("no se ha podido, inténtalo otra vez", "it didn't work, try again") },
+        { "shop.notEnough", ("te faltan diamantes", "not enough diamonds") },
+        { "shop.alreadyOwned", ("ya la tienes", "you already have it") },
+        { "shop.notFound", ("esa skin no existe", "that skin doesn't exist") },
+        // Nombres de las skins: placeholder hasta elegir los definitivos (issue #115).
+        { "skin.violet-1", ("violet básica", "violet basic") },
+        { "skin.violet-2", ("violet rara", "violet rare") },
+        { "skin.cyrus-1", ("cyrus básica", "cyrus basic") },
+        { "skin.cyrus-2", ("cyrus rara", "cyrus rare") },
+        { "skin.atlas-1", ("atlas básica", "atlas basic") },
+        { "skin.atlas-2", ("atlas rara", "atlas rare") },
+        { "skin.nyx-1", ("nyx básica", "nyx basic") },
+        { "skin.nyx-2", ("nyx rara", "nyx rare") },
         { "stat.attack", ("ataque", "attack") },
         { "stat.defense", ("defensa", "defense") },
         { "stat.fireRate", ("cadencia", "fire rate") },
@@ -254,6 +275,9 @@ public static class LocalizedTexts
         { "GOOGLE_EMAIL_NOT_VERIFIED", "google.error" },
         { "GOOGLE_OTHER_ACCOUNT", "google.otherAccount" },
         { "USE_GOOGLE", "google.useGoogle" },
+        { "SKIN_NOT_FOUND", "shop.notFound" },
+        { "SKIN_ALREADY_OWNED", "shop.alreadyOwned" },
+        { "NOT_ENOUGH_DIAMONDS", "shop.notEnough" },
     };
 
     public static IEnumerable<string> Keys => Texts.Keys;
