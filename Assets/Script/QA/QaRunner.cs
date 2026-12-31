@@ -232,6 +232,8 @@ public class QaRunner : MonoBehaviour
         yield return PressBack();
         Check("atrás cierra la pausa", !pause.IsPaused && Time.timeScale == 1f);
 
+        yield return FightAndCombo(player);
+
         yield return Kill();
         yield return Screenshot("ranking");
         yield return PressBack();
@@ -242,6 +244,23 @@ public class QaRunner : MonoBehaviour
         if (ranking != null) ranking.Hide();
         FindFirstObjectByType<GameOverUI>(FindObjectsInactive.Include)?.ShowDiamonds(12, 1262);
         yield return Screenshot("fin-de-partida");
+    }
+
+    // Combate real hasta la primera baja y, después, el combo en su tope.
+    private IEnumerator FightAndCombo(PlayerHealth player)
+    {
+        var weapon = player != null ? player.GetComponent<WeaponController>() : null;
+        if (weapon == null || ScoreManager.Instance == null) yield break;
+        // En el Editor el disparo espera una tecla; en el móvil es automático.
+        typeof(WeaponController).GetField("requireFireKeyOnDesktop",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(weapon, false);
+
+        float limit = Time.realtimeSinceStartup + 25f;
+        while (ScoreManager.Instance.CurrentScore == 0 && Time.realtimeSinceStartup < limit) yield return null;
+        Check("abatir a un enemigo da puntos", ScoreManager.Instance.CurrentScore > 0);
+
+        for (int i = 0; i < 12; i++) ScoreManager.Instance.AddKillScore(10);
+        yield return Screenshot("combo");
     }
 
     private IEnumerator BossDeath(LevelData level)
