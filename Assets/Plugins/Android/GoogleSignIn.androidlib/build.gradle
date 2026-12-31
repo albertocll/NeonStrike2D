@@ -3,7 +3,9 @@ apply plugin: 'com.android.library'
 
 android {
     namespace 'com.albertocll.neonstrike2d.googlesignin'
-    compileSdk 35
+    // Las versiones que usa Unity: con otras, Gradle intenta descargar herramientas y la compilación falla.
+    compileSdk getProperty('unity.compileSdkVersion') as int
+    buildToolsVersion = getProperty('unity.buildToolsVersion')
 
     defaultConfig {
         minSdk 23
