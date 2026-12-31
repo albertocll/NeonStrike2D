@@ -16,10 +16,21 @@ public class HudNumberFont : MonoBehaviour
 
     private static TMP_FontAsset font;
 
-    private void Awake()
+    // Antes de la primera escena: el menú y la selección de personaje no llevan este componente y
+    // pintaban las cifras en Orbitronio (issue #180).
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void LoadFont()
     {
-        // Se queda puesta al cambiar de escena: la transición entre niveles también tiene cifras.
-        if (numberFont != null) font = numberFont;
+        var settings = Resources.Load<NumberFontSettings>(NumberFontSettings.ResourcePath);
+        Use(settings != null ? settings.NumberFont : null);
+    }
+
+    private void Awake() => Use(numberFont);
+
+    // Se queda puesta al cambiar de escena: la transición entre niveles también tiene cifras.
+    private static void Use(TMP_FontAsset asset)
+    {
+        if (asset != null) font = asset;
         TMP_Text.OnFontAssetRequest -= Resolve;
         TMP_Text.OnFontAssetRequest += Resolve;
     }
