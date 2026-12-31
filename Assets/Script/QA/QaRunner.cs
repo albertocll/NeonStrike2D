@@ -379,7 +379,17 @@ public class QaRunner : MonoBehaviour
     // Distancia del centro del dibujo del texto al centro de la caja, en unidades de la caja.
     private static Vector2 Offset(TMP_Text text, RectTransform box)
     {
-        Vector3 center = box.InverseTransformPoint(text.transform.TransformPoint(text.bounds.center));
+        // Por las letras que se ven: text.bounds arrastra las del texto anterior cuando este era más largo.
+        var drawn = new Bounds();
+        bool any = false;
+        foreach (var c in text.textInfo.characterInfo.Take(text.textInfo.characterCount).Where(c => c.isVisible))
+        {
+            if (!any) drawn = new Bounds(c.vertex_BL.position, Vector3.zero);
+            any = true;
+            drawn.Encapsulate(c.vertex_BL.position);
+            drawn.Encapsulate(c.vertex_TR.position);
+        }
+        Vector3 center = box.InverseTransformPoint(text.transform.TransformPoint(any ? drawn.center : text.bounds.center));
         return (Vector2)center - box.rect.center;
     }
 
