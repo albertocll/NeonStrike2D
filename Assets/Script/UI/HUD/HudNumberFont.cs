@@ -16,10 +16,21 @@ public class HudNumberFont : MonoBehaviour
 
     private static TMP_FontAsset font;
 
-    private void Awake()
+    // Antes de la primera escena: el menú y la selección de personaje no llevan este componente y
+    // pintaban las cifras en Orbitronio (issue #180).
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void LoadFont()
     {
-        // Se queda puesta al cambiar de escena: la transición entre niveles también tiene cifras.
-        if (numberFont != null) font = numberFont;
+        var settings = Resources.Load<NumberFontSettings>(NumberFontSettings.ResourcePath);
+        Use(settings != null ? settings.NumberFont : null);
+    }
+
+    private void Awake() => Use(numberFont);
+
+    // Se queda puesta al cambiar de escena: la transición entre niveles también tiene cifras.
+    private static void Use(TMP_FontAsset asset)
+    {
+        if (asset != null) font = asset;
         TMP_Text.OnFontAssetRequest -= Resolve;
         TMP_Text.OnFontAssetRequest += Resolve;
     }
@@ -31,10 +42,15 @@ public class HudNumberFont : MonoBehaviour
     public static string Wrap(int value) => WrapDigits(value.ToString());
 
     // Lo mismo con todas las cifras de una frase.
-    public static string WrapDigits(string text) =>
+    public static string WrapDigits(string text) => Wrap(text, @"\d+");
+
+    // Lo mismo con el texto entero: precios, con su coma y el símbolo de la moneda.
+    public static string WrapAll(string text) => Wrap(text, @".+");
+
+    private static string Wrap(string text, string pattern) =>
         font == null || string.IsNullOrEmpty(text)
             ? text
-            : Regex.Replace(text, @"\d+", $"<font=\"{Alias}\"><size=85%><voffset=-0.33em>$0</voffset></size></font>");
+            : Regex.Replace(text, pattern, $"<font=\"{Alias}\"><size=85%><voffset=-0.33em>$0</voffset></size></font>");
 
     public static bool IsOrbitronio(TMP_Text text) =>
         text != null && text.font != null && text.font.name.Contains("Orbitronio");

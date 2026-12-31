@@ -248,7 +248,7 @@ public class PlayerController : MonoBehaviour
 
         if (trail != null)
         {
-            Color characterTrailColor = GetTrailColorForCharacter();
+            Color characterTrailColor = SkinLook.Tint(GetTrailColorForCharacter(), characterName);
             trail.startColor = characterTrailColor;
             trail.endColor = new Color(characterTrailColor.r, characterTrailColor.g, characterTrailColor.b, 0f);
 
@@ -259,6 +259,6 @@ public class PlayerController : MonoBehaviour
         }
 
         if (thruster != null)
-            thruster.Configure(GetTrailColorForCharacter());
+            thruster.Configure(SkinLook.Tint(GetTrailColorForCharacter(), characterName));
     }
 }

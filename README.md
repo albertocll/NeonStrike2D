@@ -315,13 +315,12 @@ El juego se publica en Google Play como AAB:
 - Controles nuevos: joystick que sigue al dedo, auto apuntado, impulso y modo zurdo
 - Seguridad del backend: WebSocket identificado por el token JWT, validación de resultados y límites de peticiones
 - Borrado de cuenta desde el juego, con instrucciones en la web
+- Recuperación de contraseña por código de 6 dígitos
+- Diamantes por partida y tienda de skins: 8 skins, dos por personaje
+- Combo de bajas, récord personal y golpes con más peso
+- Versión completa con pago único: desbloquea a Cyrus, Nyx y Atlas
 
 ### 🔮 Futuro
-**v1.0.3 — Arreglos de la prueba cerrada**
-- Que los enemigos no hagan daño sin llegar a tocar la nave (#319)
-- Que la pausa detenga siempre el juego (#318)
-- Recuperación de contraseña por código de 6 dígitos (#199)
-
 **v1.1**
 - Que cada nave se note distinta al jugar (#320)
 - Joystick de disparo con apuntado manual (#252)

@@ -59,7 +59,11 @@ public class QaRunner : MonoBehaviour
         foreach (LanguageManager.Language language in Enum.GetValues(typeof(LanguageManager.Language)))
             yield return Safe($"menús {language}", Menus(language));
 
-        yield return Safe("partida", DeathWithBack());
+        foreach (LanguageManager.Language language in Enum.GetValues(typeof(LanguageManager.Language)))
+            yield return Safe($"partida {language}", DeathWithBack(language));
+
+        foreach (string character in new[] { "Violet", "Cyrus", "Atlas", "Nyx" })
+            yield return Safe($"skin {character}", PlayWithSkin(character));
 
         foreach (LevelData level in LevelManager.Levels)
             if (level.bossPrefab != null)
@@ -146,7 +150,54 @@ public class QaRunner : MonoBehaviour
         {
             friends.SetActive(true);
             yield return Screenshot($"{tag}-amigos");
+            friends.SetActive(false);
         }
+
+        select.OpenShop(); // sin sesión no hay catálogo: primero el aviso y luego uno de prueba
+        yield return Screenshot($"{tag}-tienda-sin-sesion");
+        SkinShop.Use(TestShop());
+        SkinShop.Equip("violet", "violet-2");
+        yield return Screenshot($"{tag}-tienda");
+
+        // El primer toque en comprar solo pide confirmación.
+        var buy = FindInScene("Skin_violet-1").GetComponentInChildren<UnityEngine.UI.Button>();
+        buy.onClick.Invoke();
+        Check($"comprar pide confirmación ({tag})",
+            buy.GetComponentInChildren<TMP_Text>().text == LanguageManager.Get("shop.confirm") && !SkinShop.Owns("violet-1"));
+        yield return Screenshot($"{tag}-tienda-confirmar");
+        FindInScene("SkinShopPanel")?.GetComponent<SkinShopController>().Close();
+        yield return Screenshot($"{tag}-personajes-con-skin");
+        SkinShop.Equip("violet", "");
+    }
+
+    // Catálogo como el del servidor: la primera skin de cada personaje sin comprar y la segunda comprada.
+    private static ShopSkinsResponse TestShop() => new()
+    {
+        diamonds = 1250,
+        skins = new[] { "violet", "cyrus", "atlas", "nyx" }.SelectMany(c => new[]
+        {
+            new ShopSkinDto { id = $"{c}-1", character = c, price = 150, owned = false },
+            new ShopSkinDto { id = $"{c}-2", character = c, price = 400, owned = true },
+        }).ToArray()
+    };
+
+    // Una partida corta con cada personaje y su skin puesta: la nave tiene que llevar el material.
+    private IEnumerator PlayWithSkin(string character)
+    {
+        string id = character.ToLowerInvariant();
+        SkinShop.Use(TestShop());
+        SkinShop.Equip(id, $"{id}-2");
+        GameData.SelectedCharacter = character;
+        LevelManager.StartNewRun();
+        yield return WaitScene(LevelManager.FirstLevel.sceneName);
+        PlayerHealth player = LocalPlayer();
+        if (player != null) player.SetInvulnerable(true);
+        yield return new WaitForSecondsRealtime(3f);
+        var ship = player != null ? player.GetComponent<SpriteRenderer>() : null;
+        Check($"{character} juega con su skin", ship != null && ship.sharedMaterial.name.StartsWith($"Skin_{id}-2"));
+        yield return Screenshot($"partida-skin-{id}");
+        SkinShop.Equip(id, "");
+        GameData.SelectedCharacter = "Violet";
     }
 
     // Las tres leyendas de la pantalla de carga, con el tiempo parado para que no pase al menú.
@@ -164,8 +215,10 @@ public class QaRunner : MonoBehaviour
         Time.timeScale = 1f;
     }
 
-    private IEnumerator DeathWithBack()
+    private IEnumerator DeathWithBack(LanguageManager.Language language)
     {
+        string tag = language.ToString().ToLowerInvariant();
+        LanguageManager.SetLanguage(language);
         GameData.SelectedCharacter = "Violet";
         LevelManager.StartNewRun();
         yield return WaitScene(LevelManager.FirstLevel.sceneName);
@@ -173,17 +226,19 @@ public class QaRunner : MonoBehaviour
         PlayerHealth player = LocalPlayer();
         if (player != null) player.SetInvulnerable(true);
         yield return new WaitForSecondsRealtime(6f);
-        yield return Screenshot("partida");
+        yield return Screenshot($"{tag}-partida");
 
         var pause = FindFirstObjectByType<PauseUI>();
         yield return PressBack();
         Check("atrás abre la pausa", pause.IsPaused && Time.timeScale == 0f);
-        yield return Screenshot("pausa");
+        yield return Screenshot($"{tag}-pausa");
         yield return PressBack();
         Check("atrás cierra la pausa", !pause.IsPaused && Time.timeScale == 1f);
 
+        yield return FightAndCombo(player, tag);
+
         yield return Kill();
-        yield return Screenshot("ranking");
+        yield return Screenshot($"{tag}-ranking");
         yield return PressBack();
         yield return PressBack();
         Check("atrás no reanuda tras morir", Time.timeScale == 0f && !pause.IsPaused);
@@ -191,7 +246,24 @@ public class QaRunner : MonoBehaviour
         var ranking = FindFirstObjectByType<RankingUI>(FindObjectsInactive.Include);
         if (ranking != null) ranking.Hide();
         FindFirstObjectByType<GameOverUI>(FindObjectsInactive.Include)?.ShowDiamonds(12, 1262);
-        yield return Screenshot("fin-de-partida");
+        yield return Screenshot($"{tag}-fin-de-partida");
+    }
+
+    // Combate real hasta la primera baja y, después, el combo en su tope.
+    private IEnumerator FightAndCombo(PlayerHealth player, string tag)
+    {
+        var weapon = player != null ? player.GetComponent<WeaponController>() : null;
+        if (weapon == null || ScoreManager.Instance == null) yield break;
+        // En el Editor el disparo espera una tecla; en el móvil es automático.
+        typeof(WeaponController).GetField("requireFireKeyOnDesktop",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(weapon, false);
+
+        float limit = Time.realtimeSinceStartup + 25f;
+        while (ScoreManager.Instance.CurrentScore == 0 && Time.realtimeSinceStartup < limit) yield return null;
+        Check("abatir a un enemigo da puntos", ScoreManager.Instance.CurrentScore > 0);
+
+        for (int i = 0; i < 12; i++) ScoreManager.Instance.AddKillScore(10);
+        yield return Screenshot($"{tag}-combo");
     }
 
     private IEnumerator BossDeath(LevelData level)
@@ -329,7 +401,17 @@ public class QaRunner : MonoBehaviour
     // Distancia del centro del dibujo del texto al centro de la caja, en unidades de la caja.
     private static Vector2 Offset(TMP_Text text, RectTransform box)
     {
-        Vector3 center = box.InverseTransformPoint(text.transform.TransformPoint(text.bounds.center));
+        // Por las letras que se ven: text.bounds arrastra las del texto anterior cuando este era más largo.
+        var drawn = new Bounds();
+        bool any = false;
+        foreach (var c in text.textInfo.characterInfo.Take(text.textInfo.characterCount).Where(c => c.isVisible))
+        {
+            if (!any) drawn = new Bounds(c.vertex_BL.position, Vector3.zero);
+            any = true;
+            drawn.Encapsulate(c.vertex_BL.position);
+            drawn.Encapsulate(c.vertex_TR.position);
+        }
+        Vector3 center = box.InverseTransformPoint(text.transform.TransformPoint(any ? drawn.center : text.bounds.center));
         return (Vector2)center - box.rect.center;
     }
 

@@ -137,10 +137,41 @@ public static class LocalizedTexts
         { "select.title", ("elige personaje", "choose character") },
         { "select.diamonds", ("diamantes {0}", "diamonds {0}") },
         { "select.confirm", ("elegir", "select") },
+        { "full.buy", ("desbloquear {0}", "unlock {0}") },
+        { "full.note", ("Un solo pago desbloquea a Cyrus, Nyx y Atlas", "One payment unlocks Cyrus, Nyx and Atlas") },
+        { "full.connecting", ("abriendo tienda", "opening store") },
+        { "full.buying", ("comprando", "purchasing") },
+        { "full.pending", ("pago pendiente", "payment pending") },
+        { "full.retry", ("reintentar tienda", "retry store") },
+        { "full.androidOnly", ("disponible en android", "available on android") },
         { "role.balanced", ("dron ia equilibrado", "balanced ai drone") },
         { "role.stealth", ("dron ia sigiloso", "stealth ai drone") },
         { "role.assault", ("dron ia de asalto", "assault ai drone") },
         { "role.armored", ("dron ia blindado", "armored ai drone") },
+
+        // Tienda de skins (issue #115, Orbitronio)
+        { "shop.title", ("tienda de skins", "skin shop") },
+        { "shop.buy", ("comprar {0}", "buy {0}") },
+        { "shop.equip", ("equipar", "equip") },
+        { "shop.locked", ("bloqueada", "locked") },
+        { "shop.remove", ("quitar", "remove") },
+        { "shop.confirm", ("confirmar", "confirm") },
+        { "shop.needLogin", ("inicia sesion para ver la tienda", "log in to open the shop") },
+        { "shop.open", ("tienda", "shop") },
+        { "shop.loading", ("cargando tienda", "loading shop") },
+        { "shop.offline", ("tienda no disponible", "shop offline") },
+        { "shop.error", ("no se ha podido comprar", "purchase failed") },
+        { "shop.notEnough", ("te faltan diamantes", "not enough diamonds") },
+        { "shop.alreadyOwned", ("ya la tienes", "you already have it") },
+        { "shop.notFound", ("esa skin no existe", "skin not found") },
+        { "skin.violet-1", ("violet jade", "violet jade") },
+        { "skin.violet-2", ("violet solar", "violet solar") },
+        { "skin.cyrus-1", ("cyrus cobalto", "cyrus cobalt") },
+        { "skin.cyrus-2", ("cyrus glaciar", "cyrus glacier") },
+        { "skin.atlas-1", ("atlas magma", "atlas magma") },
+        { "skin.atlas-2", ("atlas imperial", "atlas imperial") },
+        { "skin.nyx-1", ("nyx carmesi", "nyx crimson") },
+        { "skin.nyx-2", ("nyx fantasma", "nyx phantom") },
         { "stat.attack", ("ataque", "attack") },
         { "stat.defense", ("defensa", "defense") },
         { "stat.fireRate", ("cadencia", "fire rate") },
@@ -182,6 +213,7 @@ public static class LocalizedTexts
         { "hud.hp", ("Vida {0}", "HP {0}") },
         { "hud.score", ("Puntos {0}", "Score {0}") },
         { "hud.wave", ("Oleada {0}", "Wave {0}") },
+        { "hud.combo", ("combo x{0}", "combo x{0}") },
 
         // Pausa (Orbitronio)
         { "pause.title", ("pausa", "pause") },
@@ -197,6 +229,8 @@ public static class LocalizedTexts
         { "gameOver.scores", ("Puntuaciones", "Scores") },
         { "gameOver.wave", ("oleada alcanzada {0}", "wave reached {0}") },
         { "gameOver.score", ("puntos {0}", "score {0}") },
+        { "gameOver.newBest", ("nuevo record", "new best") },
+        { "gameOver.missing", ("te faltan {0} puntos para tu record", "{0} points to beat your best") },
         { "gameOver.diamonds", ("diamantes ganados {0}   total {1}", "diamonds earned {0}   total {1}") },
 
         // Ranking
@@ -254,6 +288,9 @@ public static class LocalizedTexts
         { "GOOGLE_EMAIL_NOT_VERIFIED", "google.error" },
         { "GOOGLE_OTHER_ACCOUNT", "google.otherAccount" },
         { "USE_GOOGLE", "google.useGoogle" },
+        { "SKIN_NOT_FOUND", "shop.notFound" },
+        { "SKIN_ALREADY_OWNED", "shop.alreadyOwned" },
+        { "NOT_ENOUGH_DIAMONDS", "shop.notEnough" },
     };
 
     public static IEnumerable<string> Keys => Texts.Keys;

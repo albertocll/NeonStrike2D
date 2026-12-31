@@ -181,6 +181,7 @@ public class BossSentinelController : MonoBehaviour, IDamageable, IBoss, IRemote
         StopAllCoroutines();
 
         SFXManager.Instance?.PlayEnemyDeath();
+        ImpactFx.BossDown();
 
         if (AwardScore && ScoreManager.Instance != null)
             ScoreManager.Instance.AddScore(scoreValue);

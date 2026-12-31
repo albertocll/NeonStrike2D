@@ -123,6 +123,25 @@ public class ApiManager : MonoBehaviour
         return JsonUtility.FromJson<DiamondsResponse>(result).diamonds;
     }
 
+    // TIENDA DE SKINS (issue #115): catálogo con lo que ya tiene el jugador y su saldo. null si no
+    // hay sesión o falla la red.
+    public async Task<ShopSkinsResponse> GetShopSkinsAsync()
+    {
+        if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token)) return null;
+        var result = await GetAsync("/shop/skins", NetworkManager.Instance.Token);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<ShopSkinsResponse>(result);
+    }
+
+    // DESBLOQUEAR SKIN (issue #115): el cliente solo manda el id, el precio lo pone el servidor.
+    // null si falla la red; si no hay saldo o ya la tiene, devuelve success=false con el código.
+    public async Task<UnlockSkinResponse> UnlockSkinAsync(string skinId)
+    {
+        if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token)) return null;
+        var body = JsonUtility.ToJson(new UnlockSkinRequest { skinId = skinId });
+        var result = await PostAsync("/shop/skins/unlock", body, NetworkManager.Instance.Token);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<UnlockSkinResponse>(result);
+    }
+
     // AMIGOS
     public async Task<string> SendFriendRequestAsync(string username)
     {
@@ -226,3 +245,8 @@ public class ApiManager : MonoBehaviour
 [Serializable] public class FriendRequestResponse { public bool success; public string message; public string code; }
 [Serializable] public class OnlineFriendsResponse { public string[] items; }
 [Serializable] public class UserResponse { public int userId; public string username; }
+// Tienda de skins (issue #115). El servidor manda los campos en minúscula (id, character, price, owned).
+[Serializable] public class ShopSkinsResponse { public int diamonds; public ShopSkinDto[] skins; }
+[Serializable] public class ShopSkinDto { public string id; public string character; public int price; public bool owned; }
+[Serializable] public class UnlockSkinRequest { public string skinId; }
+[Serializable] public class UnlockSkinResponse { public bool success; public string message; public string code; public string skinId; public int diamonds; }

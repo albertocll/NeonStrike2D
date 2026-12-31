@@ -3,7 +3,7 @@ namespace NeonStrike2D.Backend.Api.Security;
 // Límites de un resultado de partida, sacados de los datos del juego:
 // - Enemigos por oleada: niveles 1 y 2 con 3 + (oleada - 1); del 3 al 6, 18-24 + 1 por oleada;
 //   Sector 7 (desde la 61, sin fin) con tope de 35. Para cualquier oleada: como mucho min(oleada + 2, 35).
-// - El enemigo que más da son 150 puntos (Anvil).
+// - El enemigo que más da son 150 puntos (Anvil), por 3 con el combo al máximo (KillCombo en el cliente).
 // - Al limpiar la oleada w se suman 50 * w.
 // - Jefe: como mucho 3000 (Nexus Core), uno cada 10 oleadas y 6 en total.
 // - Coleccionables: uno cada 4,5 s y como mucho 150 cada uno: 2000 puntos por minuto. Junto con los
@@ -15,6 +15,7 @@ public static class MatchResultRules
 
     private const int MaxEnemiesPerWave = 35;
     private const int MaxEnemyScore = 150;
+    private const int MaxCombo = 3;
     private const int WaveBonusPerWave = 50;
     private const int MaxBossScore = 3000;
     private const int BossCount = 6;
@@ -27,7 +28,7 @@ public static class MatchResultRules
         long total = 0;
         for (int w = 1; w <= waves; w++)
         {
-            total += (long)MaxEnemyScore * Math.Min(w + 2, MaxEnemiesPerWave);
+            total += (long)MaxEnemyScore * MaxCombo * Math.Min(w + 2, MaxEnemiesPerWave);
             total += (long)WaveBonusPerWave * w;
             total += TimedPointsPerWave;
         }

@@ -72,6 +72,8 @@ public class PlayerHealth : MonoBehaviour
         if (isInvulnerable) return;
 
         SFXManager.Instance?.PlayPlayerDamage();
+        ImpactFx.PlayerHit();
+        if (ScoreManager.Instance != null) ScoreManager.Instance.BreakCombo();
 
         currentHealth -= amount;
         if (anim != null) anim.SetTrigger("Hit");

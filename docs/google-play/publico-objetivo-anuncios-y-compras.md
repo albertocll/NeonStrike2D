@@ -36,12 +36,21 @@ de Unity están apagados.
 | Apartado | Respuesta |
 |---|---|
 | Precio de la aplicación | **Gratuita** (en Google Play, una app gratuita no puede pasar después a ser de pago) |
-| Compras en la aplicación | **No** hay: no se usa Google Play Billing ni Unity IAP |
+| Compras en la aplicación | **Sí**: una compra única, `version_completa`, a 2,99 € (#342), con Unity IAP y Google Play Billing |
 | Pagos fuera de Google Play | **No** |
 
-Lo dicen también la descripción larga de `docs/ficha-google-play.md` («Sin anuncios y sin compras
-dentro de la aplicación») y los términos de uso. Si algún día se añaden compras o anuncios,
-hay que cambiar estos tres sitios y los formularios de clasificación y de seguridad de los datos.
+Producto que hay que crear en la Play Console, en Monetizar → Productos → Productos de compra única:
+
+- ID: `version_completa` (tiene que ser exactamente ese y no se puede cambiar después).
+- Precio: 2,99 €.
+- Nombre: «Versión completa» / «Full version».
+- Descripción: «Desbloquea a Cyrus, Atlas y Nyx para siempre.» / «Unlocks Cyrus, Atlas and Nyx forever.»
+- Hace falta un perfil de pagos de comerciante, y haber subido una versión con la librería de cobro.
+- Para probar sin pagar, añadir las cuentas en Configuración → Prueba de licencias.
+
+Lo dicen también la descripción larga de `docs/ficha-google-play.md`, los términos de uso, la
+política de privacidad y la clasificación de contenido. Si cambia lo que se vende, hay que tocar
+todos esos sitios.
 
 ## Otros apartados que pide la consola
 
