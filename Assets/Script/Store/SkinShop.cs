@@ -34,7 +34,7 @@ public static class SkinShop
 
     // Skins de un personaje, en el orden que las da el servidor.
     public static ShopSkinDto[] SkinsFor(string character) =>
-        Catalog?.skins?.Where(s => s.character == character).ToArray() ?? Array.Empty<ShopSkinDto>();
+        Catalog?.skins?.Where(s => string.Equals(s.character, character, StringComparison.OrdinalIgnoreCase)).ToArray() ?? Array.Empty<ShopSkinDto>();
 
     public static bool Owns(string skinId) =>
         Catalog?.skins?.Any(s => s.id == skinId && s.owned) ?? false;
@@ -56,15 +56,18 @@ public static class SkinShop
         return "";
     }
 
+    // El servidor dice "violet" y el juego "Violet": la clave va siempre en minúscula.
+    private static string EquipKey(string character) => EquipPrefix + character.ToLowerInvariant();
+
     // Skin puesta para un personaje. "" significa la de serie.
     public static string EquippedFor(string character) =>
-        PlayerPrefs.GetString(EquipPrefix + character, "");
+        PlayerPrefs.GetString(EquipKey(character), "");
 
     // Solo se puede poner una skin que ya se tenga. Pasar "" o null vuelve a la de serie.
     public static void Equip(string character, string skinId)
     {
         if (!string.IsNullOrEmpty(skinId) && !Owns(skinId)) return;
-        PlayerPrefs.SetString(EquipPrefix + character, skinId ?? "");
+        PlayerPrefs.SetString(EquipKey(character), skinId ?? "");
         PlayerPrefs.Save();
         Changed?.Invoke();
     }
