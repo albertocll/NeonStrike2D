@@ -157,6 +157,13 @@ public class QaRunner : MonoBehaviour
         SkinShop.Use(TestShop());
         SkinShop.Equip("violet", "violet-2");
         yield return Screenshot($"{tag}-tienda");
+
+        // El primer toque en comprar solo pide confirmación.
+        var buy = FindInScene("Skin_violet-1").GetComponentInChildren<UnityEngine.UI.Button>();
+        buy.onClick.Invoke();
+        Check($"comprar pide confirmación ({tag})",
+            buy.GetComponentInChildren<TMP_Text>().text == LanguageManager.Get("shop.confirm") && !SkinShop.Owns("violet-1"));
+        yield return Screenshot($"{tag}-tienda-confirmar");
         FindInScene("SkinShopPanel")?.GetComponent<SkinShopController>().Close();
         yield return Screenshot($"{tag}-personajes-con-skin");
         SkinShop.Equip("violet", "");

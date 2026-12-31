@@ -79,7 +79,7 @@ public class CharacterSelectController : MonoBehaviour
     // Tras comprar cambia el saldo, y tras equipar, los colores de las naves.
     private void OnShopChanged()
     {
-        ShowDiamonds(SkinShop.Diamonds);
+        if (SkinShop.IsLoaded) ShowDiamonds(SkinShop.Diamonds);
         RefreshSkins();
     }
 
@@ -139,8 +139,9 @@ public class CharacterSelectController : MonoBehaviour
             diamondsText = Instantiate(titleText, titleText.canvas.rootCanvas.transform);
             diamondsText.name = "DiamondsText";
             if (diamondsText.TryGetComponent(out LocalizedText localized)) Destroy(localized);
-            // Justo encima del título y debajo de los paneles.
-            diamondsText.transform.SetSiblingIndex(titleText.transform.parent.GetSiblingIndex() + 1);
+            // Encima de todo: la tienda oscurece el fondo y el saldo tiene que seguir viéndose.
+            diamondsText.raycastTarget = false;
+            diamondsText.transform.SetAsLastSibling();
             var rect = diamondsText.rectTransform;
             rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
             rect.anchoredPosition = new Vector2(-40f, -40f);
