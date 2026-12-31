@@ -59,7 +59,8 @@ public class QaRunner : MonoBehaviour
         foreach (LanguageManager.Language language in Enum.GetValues(typeof(LanguageManager.Language)))
             yield return Safe($"menús {language}", Menus(language));
 
-        yield return Safe("partida", DeathWithBack());
+        foreach (LanguageManager.Language language in Enum.GetValues(typeof(LanguageManager.Language)))
+            yield return Safe($"partida {language}", DeathWithBack(language));
 
         foreach (string character in new[] { "Violet", "Cyrus", "Atlas", "Nyx" })
             yield return Safe($"skin {character}", PlayWithSkin(character));
@@ -214,8 +215,10 @@ public class QaRunner : MonoBehaviour
         Time.timeScale = 1f;
     }
 
-    private IEnumerator DeathWithBack()
+    private IEnumerator DeathWithBack(LanguageManager.Language language)
     {
+        string tag = language.ToString().ToLowerInvariant();
+        LanguageManager.SetLanguage(language);
         GameData.SelectedCharacter = "Violet";
         LevelManager.StartNewRun();
         yield return WaitScene(LevelManager.FirstLevel.sceneName);
@@ -223,19 +226,19 @@ public class QaRunner : MonoBehaviour
         PlayerHealth player = LocalPlayer();
         if (player != null) player.SetInvulnerable(true);
         yield return new WaitForSecondsRealtime(6f);
-        yield return Screenshot("partida");
+        yield return Screenshot($"{tag}-partida");
 
         var pause = FindFirstObjectByType<PauseUI>();
         yield return PressBack();
         Check("atrás abre la pausa", pause.IsPaused && Time.timeScale == 0f);
-        yield return Screenshot("pausa");
+        yield return Screenshot($"{tag}-pausa");
         yield return PressBack();
         Check("atrás cierra la pausa", !pause.IsPaused && Time.timeScale == 1f);
 
-        yield return FightAndCombo(player);
+        yield return FightAndCombo(player, tag);
 
         yield return Kill();
-        yield return Screenshot("ranking");
+        yield return Screenshot($"{tag}-ranking");
         yield return PressBack();
         yield return PressBack();
         Check("atrás no reanuda tras morir", Time.timeScale == 0f && !pause.IsPaused);
@@ -243,11 +246,11 @@ public class QaRunner : MonoBehaviour
         var ranking = FindFirstObjectByType<RankingUI>(FindObjectsInactive.Include);
         if (ranking != null) ranking.Hide();
         FindFirstObjectByType<GameOverUI>(FindObjectsInactive.Include)?.ShowDiamonds(12, 1262);
-        yield return Screenshot("fin-de-partida");
+        yield return Screenshot($"{tag}-fin-de-partida");
     }
 
     // Combate real hasta la primera baja y, después, el combo en su tope.
-    private IEnumerator FightAndCombo(PlayerHealth player)
+    private IEnumerator FightAndCombo(PlayerHealth player, string tag)
     {
         var weapon = player != null ? player.GetComponent<WeaponController>() : null;
         if (weapon == null || ScoreManager.Instance == null) yield break;
@@ -260,7 +263,7 @@ public class QaRunner : MonoBehaviour
         Check("abatir a un enemigo da puntos", ScoreManager.Instance.CurrentScore > 0);
 
         for (int i = 0; i < 12; i++) ScoreManager.Instance.AddKillScore(10);
-        yield return Screenshot("combo");
+        yield return Screenshot($"{tag}-combo");
     }
 
     private IEnumerator BossDeath(LevelData level)
