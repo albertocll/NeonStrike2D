@@ -8,7 +8,7 @@ using UnityEngine;
 // skin lleva puesta cada personaje. Lo puesto es solo aspecto, así que va en local (PlayerPrefs).
 public static class SkinShop
 {
-    private const string EquipPrefix = "SkinEquipped_"; // + nombre del personaje
+    private const string EquipPrefix = "SkinEquipped_"; // + usuario + nombre del personaje
 
     // Lo último que devolvió el servidor. null hasta que se carga por primera vez.
     public static ShopSkinsResponse Catalog { get; private set; }
@@ -26,10 +26,21 @@ public static class SkinShop
         var response = await ApiManager.Instance.GetShopSkinsAsync();
         if (response == null) return false;
 
+        Use(response);
+        return true;
+    }
+
+    // Catálogo ya recibido. Si una skin puesta no es del jugador (el servidor manda), se quita.
+    public static void Use(ShopSkinsResponse response)
+    {
         Catalog = response;
         Diamonds = response.diamonds;
+        foreach (string character in (response.skins ?? Array.Empty<ShopSkinDto>()).Select(s => s.character).Distinct())
+        {
+            string equipped = EquippedFor(character);
+            if (equipped != "" && !Owns(equipped)) PlayerPrefs.DeleteKey(EquipKey(character));
+        }
         Changed?.Invoke();
-        return true;
     }
 
     // Skins de un personaje, en el orden que las da el servidor.
@@ -56,12 +67,14 @@ public static class SkinShop
         return "";
     }
 
-    // El servidor dice "violet" y el juego "Violet": la clave va siempre en minúscula.
-    private static string EquipKey(string character) => EquipPrefix + character.ToLowerInvariant();
+    // El servidor dice "violet" y el juego "Violet": la clave va siempre en minúscula. Lleva también
+    // el usuario: en el mismo móvil, otra cuenta o un invitado no heredan la skin puesta.
+    private static string EquipKey(string character) =>
+        $"{EquipPrefix}{(NetworkManager.Instance != null ? NetworkManager.Instance.UserId : 0)}_{character.ToLowerInvariant()}";
 
     // Skin puesta para un personaje. "" significa la de serie.
     public static string EquippedFor(string character) =>
-        PlayerPrefs.GetString(EquipKey(character), "");
+        string.IsNullOrEmpty(character) ? "" : PlayerPrefs.GetString(EquipKey(character), "");
 
     // Solo se puede poner una skin que ya se tenga. Pasar "" o null vuelve a la de serie.
     public static void Equip(string character, string skinId)

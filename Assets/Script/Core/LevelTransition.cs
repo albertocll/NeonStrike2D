@@ -198,6 +198,7 @@ public class LevelTransition : MonoBehaviour
         Image shipImage = CreateImage("Ship", canvasGo.transform);
         shipImage.sprite = ship;
         shipImage.enabled = ship != null;
+        shipImage.material = SkinLook.MaterialOf(SkinShop.EquippedFor(GameData.SelectedCharacter));
         shipImage.preserveAspect = true;
         shipRect = shipImage.rectTransform;
         shipRect.anchorMin = shipRect.anchorMax = new Vector2(0.5f, 0.5f);

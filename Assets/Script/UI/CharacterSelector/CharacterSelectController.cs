@@ -1,6 +1,7 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class CharacterSelectController : MonoBehaviour
 {
@@ -15,11 +16,105 @@ public class CharacterSelectController : MonoBehaviour
 
     private TMP_Text diamondsText;
 
+    private static readonly string[] Characters = { "Violet", "Cyrus", "Nyx", "Atlas" };
+    private SkinShopController shop;
+
+    private void Awake()
+    {
+        BuildShop();
+        SkinShop.Changed += OnShopChanged;
+        RefreshSkins();
+    }
+
+    private void OnDestroy() => SkinShop.Changed -= OnShopChanged;
+
     private async void Start()
     {
         if (ApiManager.Instance == null) return;
         int? diamonds = await ApiManager.Instance.GetDiamondsAsync();
         if (this != null && diamonds.HasValue) ShowDiamonds(diamonds.Value);
+    }
+
+    // Tienda de skins (issue #115): botón entre "volver" y "amigos", y el panel por encima de los demás
+    // menos de las invitaciones, que tienen que poder aparecer siempre.
+    private void BuildShop()
+    {
+        if (titleText == null || infoPanel_Violet == null) return;
+        Transform canvas = titleText.canvas.rootCanvas.transform;
+        Transform friends = canvas.Find("ButtonFriends"); // ButtonBack no vale de plantilla: lleva BackButton
+        Transform close = infoPanel_Violet.transform.Find("ExitButtonViolet");
+        if (friends == null || close == null) return;
+
+        var template = friends.GetComponent<Button>();
+        var size = ((RectTransform)friends).sizeDelta;
+        float fontSize = friends.GetComponentInChildren<TMP_Text>(true).fontSize;
+        var open = MenuUiFactory.CloneButton(template, canvas, "ButtonShop", "shop.open", size, fontSize, OpenShop);
+        var rect = (RectTransform)open.transform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
+        rect.anchoredPosition = new Vector2(0f, ((RectTransform)friends).anchoredPosition.y);
+        rect.SetSiblingIndex(friends.GetSiblingIndex() + 1);
+
+        shop = SkinShopController.Create(canvas, infoPanel_Violet.GetComponent<Image>(), close.GetComponent<Button>(), template, ShipOf);
+        Transform invite = canvas.Find("ReceiveInvitePanel");
+        if (invite != null) shop.transform.SetSiblingIndex(invite.GetSiblingIndex());
+    }
+
+    public void OpenShop()
+    {
+        CloseAllCharacterPanels();
+        if (shop != null) shop.Open();
+    }
+
+    // Tras comprar cambia el saldo, y tras equipar, los colores de las naves.
+    private void OnShopChanged()
+    {
+        ShowDiamonds(SkinShop.Diamonds);
+        RefreshSkins();
+    }
+
+    // Las naves de esta pantalla llevan puesta la skin equipada.
+    private void RefreshSkins()
+    {
+        foreach (string character in Characters)
+        {
+            Material skin = SkinLook.MaterialOf(SkinShop.EquippedFor(character));
+            foreach (Image portrait in PortraitsOf(character))
+                if (portrait != null) portrait.material = skin; // null deja el material de siempre
+        }
+    }
+
+    private Image[] PortraitsOf(string character)
+    {
+        Transform slot = titleText == null ? null : titleText.canvas.rootCanvas.transform.Find($"CharacterGrid/Slot_{character}/Portrait");
+        return new[] { slot == null ? null : slot.GetComponent<Image>(), PanelPortrait(character) };
+    }
+
+    private Image PanelPortrait(string character)
+    {
+        GameObject panel = character switch
+        {
+            "Violet" => infoPanel_Violet,
+            "Cyrus" => infoPanel_Cyrus,
+            "Nyx" => infoPanel_Nyx,
+            "Atlas" => infoPanel_Atlas,
+            _ => null,
+        };
+        Transform portrait = panel == null ? null : panel.transform.Find("Portrait");
+        return portrait == null ? null : portrait.GetComponent<Image>();
+    }
+
+    private Sprite PortraitSprite(string character)
+    {
+        Image portrait = PanelPortrait(character);
+        return portrait == null ? null : portrait.sprite;
+    }
+
+    // El servidor manda el personaje en minúscula.
+    private Sprite ShipOf(string character)
+    {
+        foreach (string name in Characters)
+            if (string.Equals(name, character, System.StringComparison.OrdinalIgnoreCase)) return PortraitSprite(name);
+        return null;
     }
 
     // Saldo arriba a la derecha, con la fuente del título. Sin sesión no aparece.
