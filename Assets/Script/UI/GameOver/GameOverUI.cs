@@ -21,6 +21,10 @@ public class GameOverUI : MonoBehaviour
     // Al reiniciar se recarga la escena y vuelven a verse.
     [SerializeField] private GameObject[] hudToHide;
 
+    private void OnEnable() => LanguageManager.Changed += RefreshDiamonds;
+
+    private void OnDisable() => LanguageManager.Changed -= RefreshDiamonds;
+
     public void Show()
     {
         var pauseUI = FindFirstObjectByType<PauseUI>();
@@ -68,12 +72,18 @@ public class GameOverUI : MonoBehaviour
     }
 
     private TMP_Text diamondsText;
+    private int diamondsEarned;
+    private int diamondsTotal;
+    private bool diamondsShown;
 
     // Diamantes de la partida (issue #201): línea centrada bajo los resultados. Llega con la respuesta
     // del servidor, un momento después de abrirse el panel; sin sesión no aparece.
     public void ShowDiamonds(int earned, int total)
     {
         if (gameOverPanel == null || scoreReachedText == null) return;
+        diamondsEarned = earned;
+        diamondsTotal = total;
+        diamondsShown = true;
         if (diamondsText == null)
         {
             diamondsText = Instantiate(scoreReachedText, gameOverPanel.transform);
@@ -84,7 +94,14 @@ public class GameOverUI : MonoBehaviour
             rect.sizeDelta = new Vector2(1200f, 60f);
             diamondsText.color = new Color(0f, 0.898f, 1f, 1f);
         }
-        diamondsText.text = LanguageManager.Format("gameOver.diamonds", HudNumberFont.Wrap(earned), HudNumberFont.Wrap(total));
+        RefreshDiamonds();
+    }
+
+    // Al cambiar de idioma con la línea ya en pantalla, el texto se rehace en el nuevo idioma.
+    private void RefreshDiamonds()
+    {
+        if (!diamondsShown || diamondsText == null) return;
+        diamondsText.text = LanguageManager.Format("gameOver.diamonds", HudNumberFont.Wrap(diamondsEarned), HudNumberFont.Wrap(diamondsTotal));
     }
 
     public void RestartScene()

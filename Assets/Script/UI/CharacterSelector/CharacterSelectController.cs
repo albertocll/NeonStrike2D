@@ -14,9 +14,24 @@ public class CharacterSelectController : MonoBehaviour
     [SerializeField] private TMP_Text titleText;
 
     private TMP_Text diamondsText;
+    private int diamondsAmount;
+    private bool diamondsShown;
+
+    private void Awake()
+    {
+        CharacterLock.Attach(infoPanel_Cyrus, "Cyrus");
+        CharacterLock.Attach(infoPanel_Nyx, "Nyx");
+        CharacterLock.Attach(infoPanel_Atlas, "Atlas");
+    }
+
+    private void OnEnable() => LanguageManager.Changed += RefreshDiamonds;
+
+    private void OnDisable() => LanguageManager.Changed -= RefreshDiamonds;
 
     private async void Start()
     {
+        FullVersionStore.Connect();
+
         if (ApiManager.Instance == null) return;
         int? diamonds = await ApiManager.Instance.GetDiamondsAsync();
         if (this != null && diamonds.HasValue) ShowDiamonds(diamonds.Value);
@@ -26,6 +41,8 @@ public class CharacterSelectController : MonoBehaviour
     public void ShowDiamonds(int amount)
     {
         if (titleText == null) return;
+        diamondsAmount = amount;
+        diamondsShown = true;
         if (diamondsText == null)
         {
             diamondsText = Instantiate(titleText, titleText.canvas.rootCanvas.transform);
@@ -41,7 +58,14 @@ public class CharacterSelectController : MonoBehaviour
             diamondsText.alignment = TextAlignmentOptions.MidlineRight;
             diamondsText.color = new Color(0f, 0.898f, 1f, 1f);
         }
-        diamondsText.text = LanguageManager.Format("select.diamonds", HudNumberFont.Wrap(amount));
+        RefreshDiamonds();
+    }
+
+    // Al cambiar de idioma con el saldo ya en pantalla, el texto se rehace en el nuevo idioma.
+    private void RefreshDiamonds()
+    {
+        if (!diamondsShown || diamondsText == null) return;
+        diamondsText.text = LanguageManager.Format("select.diamonds", HudNumberFont.Wrap(diamondsAmount));
     }
 
     public void ClickViolet() => ShowPanel(infoPanel_Violet);
@@ -64,6 +88,12 @@ public class CharacterSelectController : MonoBehaviour
 
     private void Deploy(string characterName)
     {
+        if (!FullVersion.CanPlay(characterName))
+        {
+            FullVersionStore.Buy();
+            return;
+        }
+
         GameData.SelectedCharacter = characterName;
 
         if (!string.IsNullOrEmpty(GameData.RoomId))

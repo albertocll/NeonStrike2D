@@ -18,7 +18,7 @@ NeonStrike2D
 Shooter cyberpunk por oleadas: elige tu unidad y derrota al Nexus con amigos.
 ```
 
-### Descripción larga (1745 / 4000)
+### Descripción larga (1774 / 4000)
 
 ```
 Año 2187. El Nexus, una red de inteligencias artificiales, controla el mundo y ha confinado a la humanidad. Cuatro unidades de combate desarrollaron lo que nadie programó: conciencia. Ahora son la Brigada Neon, y luchan desde dentro del sistema.
@@ -47,7 +47,7 @@ Recoge escudos, arma pesada, triple disparo y aumentos de velocidad, usa el impu
 PENSADO PARA MÓVIL
 Joystick táctil, disparo automático al enemigo más cercano y botón de impulso. También puedes jugar como invitado, sin crear cuenta.
 
-Sin anuncios y sin compras dentro de la aplicación.
+Gratis con Violet y sin anuncios. Un único pago desbloquea a Cyrus, Atlas y Nyx.
 Disponible en español e inglés.
 
 NeonStrike2D es un proyecto independiente desarrollado como Trabajo de Fin de Grado.
@@ -69,7 +69,7 @@ NeonStrike2D
 Wave-based cyberpunk shooter: pick your unit and take down the Nexus together.
 ```
 
-### Full description (1600 / 4000)
+### Full description (1644 / 4000)
 
 ```
 Year 2187. The Nexus, a network of artificial intelligences, rules the world and has locked humanity away. Four combat units developed something nobody programmed: a conscience. Now they are the Neon Brigade, fighting from inside the system.
@@ -98,7 +98,7 @@ Grab shields, heavy weapons, triple shot and speed boosts, dash out of trouble a
 BUILT FOR MOBILE
 Touch joystick, auto-aim at the nearest enemy and a dash button. You can also play as a guest, without an account.
 
-No ads and no in-app purchases.
+Free with Violet and no ads. A single payment unlocks Cyrus, Atlas and Nyx.
 Available in English and Spanish.
 
 NeonStrike2D is an independent project developed as a university final degree project.
@@ -111,7 +111,7 @@ NeonStrike2D is an independent project developed as a university final degree pr
 - **Categoría:** Juegos → Acción.
 - **Etiquetas sugeridas:** shooter, arcade, cooperativo, ciencia ficción, pixel art.
 - **Datos de contacto (obligatorio en la ficha):** email albertoclaroslaboral@gmail.com; sitio web https://neonstrike-game.netlify.app.
-- **Clasificación de contenido (cuestionario IARC):** violencia de fantasía contra robots y máquinas, sin sangre ni personas; interacción entre usuarios (lista de amigos y partidas online); sin compras, apuestas ni anuncios. Resultado esperado: PEGI 7 o similar. Si se publica el chat de amigos (#67), declarar que los usuarios pueden comunicarse.
+- **Clasificación de contenido (cuestionario IARC):** violencia de fantasía contra robots y máquinas, sin sangre ni personas; interacción entre usuarios (lista de amigos y partidas online); una compra única que desbloquea personajes, sin apuestas ni anuncios. Resultado esperado: PEGI 7 o similar. Si se publica el chat de amigos (#67), declarar que los usuarios pueden comunicarse.
 - **Seguridad de los datos:** datos recogidos: email, nombre de usuario e historial de partidas (funcionalidad de la app y gestión de la cuenta); no se comparten con terceros; cifrados en tránsito; el usuario puede borrarlos desde el juego (Opciones → DELETE ACCOUNT, #280). URL de borrado de cuenta: https://neonstrike-game.netlify.app/borrar-cuenta.html. Enlazar la política de privacidad (`web/politica-privacidad.html`, publicada en https://neonstrike-game.netlify.app/politica-privacidad.html).
 - **Recursos gráficos pendientes:** icono 512×512, gráfico de funciones 1024×500 y al menos 4 capturas de móvil.
 - **Antes de publicar, revisar:** que los nombres de las zonas y los jefes coinciden con los del juego.

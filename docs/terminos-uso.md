@@ -22,7 +22,7 @@ NeonStrike2D es un proyecto independiente, desarrollado como Trabajo de Fin de G
 
 ### 2. El servicio
 
-- El juego es **gratuito**. No tiene compras ni anuncios.
+- El juego es **gratuito**. La versión gratuita se juega con Violet. Un único pago opcional, cobrado por Google Play, desbloquea a Cyrus, Atlas y Nyx. No hay anuncios. Las devoluciones se piden a Google Play.
 - Se puede jugar como invitado o con una cuenta. La cuenta permite guardar resultados, aparecer en el ranking, añadir amigos y jugar partidas cooperativas.
 - El juego se ofrece **tal cual y según disponibilidad**. Podemos cambiarlo, añadir o quitar funciones, hacer mantenimientos o dejar de ofrecerlo, en todo o en parte, en cualquier momento. Las partidas en curso pueden perderse si el servidor se reinicia.
 
@@ -88,7 +88,7 @@ NeonStrike2D is an independent project, developed as a university final degree p
 
 ### 2. The service
 
-- The game is **free**. It has no purchases and no ads.
+- The game is **free**. The free version is played with Violet. A single optional payment, charged by Google Play, unlocks Cyrus, Atlas and Nyx. There are no ads. Refunds are requested through Google Play.
 - You can play as a guest or with an account. An account lets you save results, appear on the leaderboard, add friends and play co-op matches.
 - The game is provided **as is and as available**. We may change it, add or remove features, carry out maintenance or stop offering it, in whole or in part, at any time. Matches in progress may be lost if the server restarts.
 
