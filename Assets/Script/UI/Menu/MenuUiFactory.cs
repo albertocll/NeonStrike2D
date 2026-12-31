@@ -34,6 +34,15 @@ public static class MenuUiFactory
         localized.Key = key;
     }
 
+    // Texto que pasa a escribirse desde código. La clave se vacía porque el componente no desaparece
+    // hasta el final del frame y podría volver a escribir encima.
+    public static void RemoveKey(Component text)
+    {
+        if (text == null || !text.TryGetComponent(out LocalizedText localized)) return;
+        localized.Key = "";
+        Object.Destroy(localized);
+    }
+
     // Etiqueta centrada que ocupa todo su padre, en una línea y con tamaño de fuente fijo.
     public static void SetupLabel(TMP_Text label, string text, float fontSize)
     {

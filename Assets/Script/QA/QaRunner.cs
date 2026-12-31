@@ -61,6 +61,9 @@ public class QaRunner : MonoBehaviour
 
         yield return Safe("partida", DeathWithBack());
 
+        foreach (string character in new[] { "Violet", "Cyrus", "Atlas", "Nyx" })
+            yield return Safe($"skin {character}", PlayWithSkin(character));
+
         foreach (LevelData level in LevelManager.Levels)
             if (level.bossPrefab != null)
                 yield return Safe($"jefe {level.sceneName}", BossDeath(level));
@@ -146,7 +149,47 @@ public class QaRunner : MonoBehaviour
         {
             friends.SetActive(true);
             yield return Screenshot($"{tag}-amigos");
+            friends.SetActive(false);
         }
+
+        select.OpenShop(); // sin sesión no hay catálogo: primero el aviso y luego uno de prueba
+        yield return Screenshot($"{tag}-tienda-sin-sesion");
+        SkinShop.Use(TestShop());
+        SkinShop.Equip("violet", "violet-2");
+        yield return Screenshot($"{tag}-tienda");
+        FindInScene("SkinShopPanel")?.GetComponent<SkinShopController>().Close();
+        yield return Screenshot($"{tag}-personajes-con-skin");
+        SkinShop.Equip("violet", "");
+    }
+
+    // Catálogo como el del servidor: la primera skin de cada personaje sin comprar y la segunda comprada.
+    private static ShopSkinsResponse TestShop() => new()
+    {
+        diamonds = 1250,
+        skins = new[] { "violet", "cyrus", "atlas", "nyx" }.SelectMany(c => new[]
+        {
+            new ShopSkinDto { id = $"{c}-1", character = c, price = 150, owned = false },
+            new ShopSkinDto { id = $"{c}-2", character = c, price = 400, owned = true },
+        }).ToArray()
+    };
+
+    // Una partida corta con cada personaje y su skin puesta: la nave tiene que llevar el material.
+    private IEnumerator PlayWithSkin(string character)
+    {
+        string id = character.ToLowerInvariant();
+        SkinShop.Use(TestShop());
+        SkinShop.Equip(id, $"{id}-2");
+        GameData.SelectedCharacter = character;
+        LevelManager.StartNewRun();
+        yield return WaitScene(LevelManager.FirstLevel.sceneName);
+        PlayerHealth player = LocalPlayer();
+        if (player != null) player.SetInvulnerable(true);
+        yield return new WaitForSecondsRealtime(3f);
+        var ship = player != null ? player.GetComponent<SpriteRenderer>() : null;
+        Check($"{character} juega con su skin", ship != null && ship.sharedMaterial.name.StartsWith($"Skin_{id}-2"));
+        yield return Screenshot($"partida-skin-{id}");
+        SkinShop.Equip(id, "");
+        GameData.SelectedCharacter = "Violet";
     }
 
     // Las tres leyendas de la pantalla de carga, con el tiempo parado para que no pase al menú.

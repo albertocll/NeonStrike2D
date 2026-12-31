@@ -7,7 +7,10 @@ public class SkinShopTests
     [TestCase("shop.title")]
     [TestCase("shop.buy")]
     [TestCase("shop.equip")]
-    [TestCase("shop.equipped")]
+    [TestCase("shop.remove")]
+    [TestCase("shop.confirm")]
+    [TestCase("shop.needLogin")]
+    [TestCase("shop.open")]
     [TestCase("shop.loading")]
     [TestCase("shop.offline")]
     [TestCase("shop.error")]
@@ -89,5 +92,59 @@ public class SkinShopTests
 
         Assert.IsFalse(response.success);
         Assert.AreEqual("NOT_ENOUGH_DIAMONDS", response.code);
+    }
+
+    // Cada skin que vende el servidor tiene sus colores y su material.
+    [TestCase("violet-1")]
+    [TestCase("violet-2")]
+    [TestCase("cyrus-1")]
+    [TestCase("cyrus-2")]
+    [TestCase("atlas-1")]
+    [TestCase("atlas-2")]
+    [TestCase("nyx-1")]
+    [TestCase("nyx-2")]
+    public void EverySkin_HasMaterial(string skinId)
+    {
+        var material = SkinLook.MaterialOf(skinId);
+        Assert.IsNotNull(material);
+        Assert.IsTrue(material.shader.isSupported);
+        Assert.AreEqual("NeonStrike2D/SkinRecolor", material.shader.name);
+    }
+
+    [TestCase("")]
+    [TestCase(null)]
+    [TestCase("violet-9")]
+    public void UnknownSkin_KeepsDefaultLook(string skinId) => Assert.IsNull(SkinLook.MaterialOf(skinId));
+
+    private const string TestCharacter = "pruebas";
+
+    private static ShopSkinsResponse Shop(bool owned) => new()
+    {
+        diamonds = 10,
+        skins = new[] { new ShopSkinDto { id = "pruebas-1", character = TestCharacter, price = 150, owned = owned } }
+    };
+
+    [Test]
+    public void Equip_OnlyOwnedSkins()
+    {
+        SkinShop.Use(Shop(owned: false));
+        SkinShop.Equip(TestCharacter, "pruebas-1");
+        Assert.AreEqual("", SkinShop.EquippedFor(TestCharacter));
+
+        SkinShop.Use(Shop(owned: true));
+        SkinShop.Equip(TestCharacter, "pruebas-1");
+        Assert.AreEqual("pruebas-1", SkinShop.EquippedFor(TestCharacter));
+
+        SkinShop.Equip(TestCharacter, "");
+        Assert.AreEqual("", SkinShop.EquippedFor(TestCharacter));
+    }
+
+    [Test]
+    public void Use_RemovesEquippedSkinThatIsNotOwned()
+    {
+        SkinShop.Use(Shop(owned: true));
+        SkinShop.Equip(TestCharacter, "pruebas-1");
+        SkinShop.Use(Shop(owned: false));
+        Assert.AreEqual("", SkinShop.EquippedFor(TestCharacter));
     }
 }
