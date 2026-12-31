@@ -63,6 +63,8 @@ public class GameOverUI : MonoBehaviour
         if (scoreReachedText != null && ScoreManager.Instance != null)
             scoreReachedText.text = LanguageManager.Format("gameOver.score", HudNumberFont.Wrap(ScoreManager.Instance.CurrentScore));
 
+        ShowPersonalBest();
+
         if (rankingUI != null)
             rankingUI.Show();
 
@@ -71,10 +73,39 @@ public class GameOverUI : MonoBehaviour
             joystick.gameObject.SetActive(false);
     }
 
+    private TMP_Text bestText;
     private TMP_Text diamondsText;
     private int diamondsEarned;
     private int diamondsTotal;
     private bool diamondsShown;
+
+    // Récord propio o lo que ha faltado para superarlo, entre los resultados y los diamantes.
+    // En cooperativo no: el resultado de esas partidas tampoco se guarda.
+    private void ShowPersonalBest()
+    {
+        if (!string.IsNullOrEmpty(GameData.RoomId) || ScoreManager.Instance == null) return;
+        int score = ScoreManager.Instance.CurrentScore;
+        if (score <= 0 || gameOverPanel == null || scoreReachedText == null) return;
+
+        int missing = PersonalBest.Submit(score);
+        if (bestText == null) bestText = CreateResultLine("PersonalBestText", -335f, new Color(1f, 0.25f, 0.85f, 1f));
+        bestText.text = missing == 0
+            ? LanguageManager.Get("gameOver.newBest")
+            : LanguageManager.Format("gameOver.missing", HudNumberFont.Wrap(missing));
+    }
+
+    // Línea centrada en el panel, copiada del texto de puntos.
+    private TMP_Text CreateResultLine(string lineName, float y, Color color)
+    {
+        TMP_Text line = Instantiate(scoreReachedText, gameOverPanel.transform);
+        line.name = lineName;
+        var rect = line.rectTransform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = new Vector2(0f, y);
+        rect.sizeDelta = new Vector2(1200f, 60f);
+        line.color = color;
+        return line;
+    }
 
     // Diamantes de la partida (issue #201): línea centrada bajo los resultados. Llega con la respuesta
     // del servidor, un momento después de abrirse el panel; sin sesión no aparece.
@@ -85,15 +116,7 @@ public class GameOverUI : MonoBehaviour
         diamondsTotal = total;
         diamondsShown = true;
         if (diamondsText == null)
-        {
-            diamondsText = Instantiate(scoreReachedText, gameOverPanel.transform);
-            diamondsText.name = "DiamondsText";
-            var rect = diamondsText.rectTransform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = new Vector2(0f, -400f);
-            rect.sizeDelta = new Vector2(1200f, 60f);
-            diamondsText.color = new Color(0f, 0.898f, 1f, 1f);
-        }
+            diamondsText = CreateResultLine("DiamondsText", -400f, new Color(0f, 0.898f, 1f, 1f));
         RefreshDiamonds();
     }
 

@@ -210,6 +210,7 @@ public static class LocalizedTexts
         { "hud.hp", ("Vida {0}", "HP {0}") },
         { "hud.score", ("Puntos {0}", "Score {0}") },
         { "hud.wave", ("Oleada {0}", "Wave {0}") },
+        { "hud.combo", ("combo x{0}", "combo x{0}") },
 
         // Pausa (Orbitronio)
         { "pause.title", ("pausa", "pause") },
@@ -225,6 +226,8 @@ public static class LocalizedTexts
         { "gameOver.scores", ("Puntuaciones", "Scores") },
         { "gameOver.wave", ("oleada alcanzada {0}", "wave reached {0}") },
         { "gameOver.score", ("puntos {0}", "score {0}") },
+        { "gameOver.newBest", ("nuevo record", "new best") },
+        { "gameOver.missing", ("te faltan {0} puntos para tu record", "{0} points to beat your best") },
         { "gameOver.diamonds", ("diamantes ganados {0}   total {1}", "diamonds earned {0}   total {1}") },
 
         // Ranking
