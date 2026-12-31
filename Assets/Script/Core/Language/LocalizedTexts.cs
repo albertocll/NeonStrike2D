@@ -153,6 +153,7 @@ public static class LocalizedTexts
         { "shop.title", ("tienda de skins", "skin shop") },
         { "shop.buy", ("comprar {0}", "buy {0}") },
         { "shop.equip", ("equipar", "equip") },
+        { "shop.locked", ("bloqueada", "locked") },
         { "shop.remove", ("quitar", "remove") },
         { "shop.confirm", ("confirmar", "confirm") },
         { "shop.needLogin", ("inicia sesion para ver la tienda", "log in to open the shop") },

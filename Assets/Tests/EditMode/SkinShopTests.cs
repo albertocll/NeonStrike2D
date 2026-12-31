@@ -7,6 +7,7 @@ public class SkinShopTests
     [TestCase("shop.title")]
     [TestCase("shop.buy")]
     [TestCase("shop.equip")]
+    [TestCase("shop.locked")]
     [TestCase("shop.remove")]
     [TestCase("shop.confirm")]
     [TestCase("shop.needLogin")]

@@ -18,13 +18,6 @@ public class CharacterSelectController : MonoBehaviour
     private int diamondsAmount;
     private bool diamondsShown;
 
-    private void Awake()
-    {
-        CharacterLock.Attach(infoPanel_Cyrus, "Cyrus");
-        CharacterLock.Attach(infoPanel_Nyx, "Nyx");
-        CharacterLock.Attach(infoPanel_Atlas, "Atlas");
-    }
-
     private void OnEnable() => LanguageManager.Changed += RefreshDiamonds;
 
     private void OnDisable() => LanguageManager.Changed -= RefreshDiamonds;
@@ -34,6 +27,9 @@ public class CharacterSelectController : MonoBehaviour
 
     private void Awake()
     {
+        CharacterLock.Attach(infoPanel_Cyrus, "Cyrus");
+        CharacterLock.Attach(infoPanel_Nyx, "Nyx");
+        CharacterLock.Attach(infoPanel_Atlas, "Atlas");
         BuildShop();
         SkinShop.Changed += OnShopChanged;
         RefreshSkins();

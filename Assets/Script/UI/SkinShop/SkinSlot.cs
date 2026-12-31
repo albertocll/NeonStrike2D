@@ -20,6 +20,7 @@ public class SkinSlot : MonoBehaviour
     private ShopSkinDto skin;
     private Action<ShopSkinDto> onBuy;
     private Action<ShopSkinDto> onEquip;
+    private Button button;
     private TMP_Text nameText;
     private TMP_Text actionText;
     private Color nameColor;
@@ -57,7 +58,7 @@ public class SkinSlot : MonoBehaviour
         nameText.rectTransform.anchoredPosition = new Vector2(0f, -28f);
         nameColor = nameText.color;
 
-        var button = MenuUiFactory.CloneButton(buttonTemplate, transform, "ActionButton", "shop.equip", ButtonSize, ButtonFontSize, OnClick);
+        button = MenuUiFactory.CloneButton(buttonTemplate, transform, "ActionButton", "shop.equip", ButtonSize, ButtonFontSize, OnClick);
         var rect = (RectTransform)button.transform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
         rect.anchoredPosition = new Vector2(0f, -92f);
@@ -66,11 +67,16 @@ public class SkinSlot : MonoBehaviour
         MenuUiFactory.RemoveKey(actionText);
     }
 
-    private void OnEnable() => LanguageManager.Changed += Refresh;
+    private void OnEnable()
+    {
+        LanguageManager.Changed += Refresh;
+        FullVersion.Changed += Refresh;
+    }
 
     private void OnDisable()
     {
         LanguageManager.Changed -= Refresh;
+        FullVersion.Changed -= Refresh;
         if (confirming == this) confirming = null;
     }
 
@@ -81,11 +87,20 @@ public class SkinSlot : MonoBehaviour
         bool equipped = skin.owned && SkinShop.EquippedFor(skin.character) == skin.id;
         nameText.color = equipped ? EquippedColor : nameColor;
 
-        if (equipped) actionText.text = LanguageManager.Get("shop.remove");
+        // Personaje de la versión completa que aún no se tiene: su skin se ve, pero no se vende.
+        bool locked = !skin.owned && !CanPlayCharacter();
+        button.interactable = !locked;
+
+        if (locked) actionText.text = LanguageManager.Get("shop.locked");
+        else if (equipped) actionText.text = LanguageManager.Get("shop.remove");
         else if (skin.owned) actionText.text = LanguageManager.Get("shop.equip");
         else if (confirming == this) actionText.text = LanguageManager.Get("shop.confirm");
         else actionText.text = LanguageManager.Format("shop.buy", HudNumberFont.Wrap(skin.price));
     }
+
+    // El servidor manda el personaje en minúscula y FullVersion usa el nombre del juego.
+    private bool CanPlayCharacter() =>
+        FullVersion.CanPlay(char.ToUpperInvariant(skin.character[0]) + skin.character.Substring(1));
 
     private void OnClick()
     {
