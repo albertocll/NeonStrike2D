@@ -11,9 +11,9 @@ public class SkinSlot : MonoBehaviour
 
     private static readonly Color EquippedColor = new(0f, 0.898f, 1f, 1f);
     private static readonly Vector2 PreviewSize = new(300f, 140f);
-    private static readonly Vector2 ButtonSize = new(270f, 66f);
-    private const float NameFontSize = 28f;
-    private const float ButtonFontSize = 26f;
+    private static readonly Vector2 ButtonSize = new(290f, 70f);
+    private const float NameFontSize = 34f;
+    private const float ButtonFontSize = 32f;
 
     private static SkinSlot confirming; // la tarjeta que espera el segundo toque
 

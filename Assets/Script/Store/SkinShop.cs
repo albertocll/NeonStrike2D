@@ -43,6 +43,13 @@ public static class SkinShop
         Changed?.Invoke();
     }
 
+    public static void Clear()
+    {
+        Catalog = null;
+        Diamonds = 0;
+        Changed?.Invoke();
+    }
+
     // Skins de un personaje, en el orden que las da el servidor.
     public static ShopSkinDto[] SkinsFor(string character) =>
         Catalog?.skins?.Where(s => string.Equals(s.character, character, StringComparison.OrdinalIgnoreCase)).ToArray() ?? Array.Empty<ShopSkinDto>();

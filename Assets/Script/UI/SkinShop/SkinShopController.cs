@@ -6,19 +6,18 @@ using UnityEngine.UI;
 
 // Pantalla de la tienda de skins (issue #115), creada por código sobre la selección de personaje:
 // no hay nada que montar en la escena. Pide al servidor el catálogo y el saldo, y gestiona comprar
-// (con diamantes) y equipar. Los precios y el saldo los decide el servidor; aquí se enseñan.
+// (con diamantes) y equipar. Los precios los decide el servidor; el saldo lo enseña la pantalla de
+// selección, que queda a la vista por encima.
 public class SkinShopController : MonoBehaviour
 {
     private const int Columns = 4; // una por personaje: arriba la primera skin y abajo la segunda
     private const float SlotSpacing = 20f;
     private static readonly Vector2 WindowSize = new(1640f, 840f);
-    private static readonly Color DiamondsColor = new(0f, 0.898f, 1f, 1f);
 
     private readonly List<SkinSlot> slots = new();
     private Button buttonTemplate;
     private Func<string, Sprite> shipOf;
     private RectTransform grid;
-    private TMP_Text diamondsText;
     private TMP_Text statusText;
     private bool busy;
 
@@ -53,15 +52,10 @@ public class SkinShopController : MonoBehaviour
         window.rectTransform.sizeDelta = WindowSize;
 
         var label = buttonTemplate.GetComponentInChildren<TMP_Text>(true);
-        var title = MenuUiFactory.CreateText(label, window.transform, "Title", "shop.title", new Vector2(700f, 70f), 48f, false);
+        var title = MenuUiFactory.CreateText(label, window.transform, "Title", "shop.title", new Vector2(900f, 70f), 58f, false);
         title.rectTransform.anchoredPosition = new Vector2(0f, 330f);
 
-        diamondsText = CreateLine(label, window.transform, "Diamonds", new Vector2(420f, 60f), 28f);
-        diamondsText.rectTransform.anchoredPosition = new Vector2(-520f, 330f);
-        diamondsText.alignment = TextAlignmentOptions.MidlineLeft;
-        diamondsText.color = DiamondsColor;
-
-        statusText = CreateLine(label, window.transform, "Status", new Vector2(1400f, 44f), 30f);
+        statusText = CreateLine(label, window.transform, "Status", new Vector2(1400f, 44f), 34f);
         statusText.rectTransform.anchoredPosition = new Vector2(0f, -338f);
 
         grid = new GameObject("Grid", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -96,6 +90,7 @@ public class SkinShopController : MonoBehaviour
         gameObject.SetActive(true);
         if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token))
         {
+            SkinShop.Clear(); // el catálogo de la cuenta anterior no se enseña a un invitado
             SetStatus("shop.needLogin");
             return;
         }
@@ -137,6 +132,7 @@ public class SkinShopController : MonoBehaviour
         slots.Clear();
         shown = SkinShop.Catalog;
         if (shown?.skins == null) return;
+        statusKey = null;
 
         foreach (var skin in shown.skins)
             if (SkinLook.Exists(skin.id)) // una skin más nueva que esta versión del juego no se puede enseñar
@@ -178,9 +174,6 @@ public class SkinShopController : MonoBehaviour
 
     private void RefreshTexts()
     {
-        diamondsText.text = SkinShop.IsLoaded
-            ? LanguageManager.Format("select.diamonds", HudNumberFont.Wrap(SkinShop.Diamonds))
-            : "";
         statusText.text = string.IsNullOrEmpty(statusKey) ? "" : LanguageManager.Get(statusKey);
     }
 
