@@ -198,6 +198,7 @@ public class LevelTransition : MonoBehaviour
         Image shipImage = CreateImage("Ship", canvasGo.transform);
         shipImage.sprite = ship;
         shipImage.enabled = ship != null;
+        shipImage.material = SkinLook.MaterialOf(SkinShop.EquippedFor(GameData.SelectedCharacter));
         shipImage.preserveAspect = true;
         shipRect = shipImage.rectTransform;
         shipRect.anchorMin = shipRect.anchorMax = new Vector2(0.5f, 0.5f);
@@ -208,10 +209,10 @@ public class LevelTransition : MonoBehaviour
         textGo.transform.SetParent(canvasGo.transform, false);
         var label = textGo.AddComponent<TextMeshProUGUI>();
         if (font != null) label.font = font;
-        label.text = text;
+        label.text = HudNumberFont.WrapDigits(text);
         label.fontStyle = FontStyles.Normal; // el texto ya llega en minusculas
         label.color = textColor;
-        label.alignment = TextAlignmentOptions.Center;
+        label.alignment = TextAlignmentOptions.Midline;
         label.textWrappingMode = TextWrappingModes.NoWrap;
         label.raycastTarget = false;
 

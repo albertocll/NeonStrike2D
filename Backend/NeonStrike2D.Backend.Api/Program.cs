@@ -1,5 +1,4 @@
 using System.Text;
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -36,11 +35,23 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = jwtAudience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey!))
         };
+
+        // Cuenta borrada o contraseña cambiada después de emitir el token: 401 (issues #280 y #326).
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                if (await SessionTokens.CurrentUsernameAsync(context.Principal!, db) == null)
+                    context.Fail("Sesión cerrada.");
+            }
+        };
     });
 
 builder.Services.AddAuthorization();
 builder.Services.AddGameRateLimits();
 builder.Services.AddSingleton<PasswordResetLimiter>();
+builder.Services.AddSingleton<IGoogleTokenVerifier, GoogleTokenVerifier>();
 builder.Services.AddHostedService<PasswordResetCleanup>();
 
 // Correo de recuperación de contraseña con Brevo (issue #199).
@@ -175,38 +186,97 @@ app.MapPost("/login", async (LoginRequest request, AppDbContext db) =>
     if (user == null)
         return Results.BadRequest(new LoginResponse { Success = false, Message = "Credenciales incorrectas.", Code = ErrorCodes.BadCredentials });
 
+    // Cuenta de Google sin contraseña. Puede ponerse una con el código de recuperación.
+    if (string.IsNullOrEmpty(user.PasswordHash))
+        return Results.BadRequest(new LoginResponse { Success = false, Message = "Esta cuenta entra con Google.", Code = ErrorCodes.UseGoogle });
+
     var passwordHasher = new PasswordHasher<User>();
     var result = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
     if (result == PasswordVerificationResult.Failed)
         return Results.BadRequest(new LoginResponse { Success = false, Message = "Credenciales incorrectas.", Code = ErrorCodes.BadCredentials });
 
-    var claims = new[]
-    {
-        new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-        new Claim(ClaimTypes.Name, user.Username),
-        new Claim(ClaimTypes.Email, user.Email)
-    };
-
-    var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!));
-    var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-    var token = new JwtSecurityToken(
-        issuer: builder.Configuration["Jwt:Issuer"],
-        audience: builder.Configuration["Jwt:Audience"],
-        claims: claims,
-        expires: DateTime.UtcNow.AddDays(30),
-        signingCredentials: creds
-    );
-
-    return Results.Ok(new LoginResponse
-    {
-        Success = true,
-        Message = "Login correcto.",
-        UserId = user.Id,
-        Username = user.Username,
-        Email = user.Email,
-        Token = new JwtSecurityTokenHandler().WriteToken(token)
-    });
+    return Results.Ok(LoggedIn(user, "Login correcto."));
 }).RequireRateLimiting(RateLimits.Login);
+
+// Inicio de sesión con Google (issue #75). El cliente solo manda el id_token; el correo y el
+// identificador salen del token una vez verificado en el servidor.
+app.MapPost("/auth/google", async (GoogleLoginRequest request, AppDbContext db, IGoogleTokenVerifier google) =>
+{
+    static IResult Error(string message, string code) =>
+        Results.BadRequest(new LoginResponse { Success = false, Message = message, Code = code });
+
+    if (!google.IsConfigured)
+        return Results.Json(new LoginResponse { Success = false, Message = "El inicio de sesión con Google no está disponible.", Code = ErrorCodes.GoogleUnavailable },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+
+    var identity = string.IsNullOrWhiteSpace(request.IdToken) ? null : await google.VerifyAsync(request.IdToken);
+    if (identity == null)
+        return Error("El token de Google no es válido.", ErrorCodes.GoogleInvalidToken);
+
+    if (string.IsNullOrWhiteSpace(identity.Email) || !identity.EmailVerified)
+        return Error("La cuenta de Google no tiene un correo verificado.", ErrorCodes.GoogleEmailNotVerified);
+
+    var user = await db.Users.FirstOrDefaultAsync(u => u.GoogleSubject == identity.Subject);
+    if (user != null)
+        return Results.Ok(LoggedIn(user, "Login correcto."));
+
+    var email = identity.Email.Trim();
+    user = await db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower());
+    var isNew = user == null;
+    if (user == null)
+    {
+        var baseName = AccountRules.BaseUsername(identity.Name ?? email.Split('@')[0]);
+        var username = baseName;
+        for (var i = 1; await db.Users.AnyAsync(u => u.Username.ToLower() == username.ToLower()); i++)
+            username = baseName + i;
+
+        user = new User { Username = username, Email = email, GoogleSubject = identity.Subject };
+        db.Users.Add(user);
+    }
+    else
+    {
+        if (user.GoogleSubject != null)
+            return Error("Ese correo ya está vinculado a otra cuenta de Google.", ErrorCodes.GoogleOtherAccount);
+
+        // El registro no comprueba el correo: esa contraseña la pudo poner otra persona. Google sí
+        // demuestra que el correo es suyo, así que al vincular se quita la contraseña y se cierran
+        // las sesiones abiertas. Puede poner otra con el código de recuperación.
+        user.GoogleSubject = identity.Subject;
+        user.PasswordHash = null;
+        user.SessionVersion++;
+    }
+    await db.SaveChangesAsync();
+    if (!isNew) await WebSocketHandler.DisconnectUserAsync(user.Username);
+
+    var response = LoggedIn(user, "Login correcto.");
+    response.IsNewAccount = isNew;
+    return Results.Ok(response);
+}).RequireRateLimiting(RateLimits.Login);
+
+// Cambio de nombre, sobre todo para las cuentas de Google, que nacen con un nombre propuesto (issue #75).
+// Devuelve un token nuevo porque el nombre va dentro.
+app.MapPut("/me/username", async (ChangeUsernameRequest request, ClaimsPrincipal principal, AppDbContext db) =>
+{
+    var userId = int.Parse(principal.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var user = await db.Users.FirstAsync(u => u.Id == userId);
+
+    var username = (request.Username ?? string.Empty).Trim();
+    if (!AccountRules.IsValidUsername(username))
+        return Results.BadRequest(new LoginResponse { Success = false, Message = "El nombre de usuario debe tener entre 3 y 16 caracteres: letras, números o _.", Code = ErrorCodes.InvalidUsername });
+
+    if (await db.Users.AnyAsync(u => u.Id != userId && u.Username.ToLower() == username.ToLower()))
+        return Results.BadRequest(new LoginResponse { Success = false, Message = "Ese username ya está en uso.", Code = ErrorCodes.UsernameTaken });
+
+    var oldUsername = user.Username;
+    user.Username = username;
+    await db.SaveChangesAsync();
+
+    // El WebSocket está registrado con el nombre viejo: se cierra y el cliente vuelve a conectar.
+    if (oldUsername != username)
+        await WebSocketHandler.DisconnectUserAsync(oldUsername);
+
+    return Results.Ok(LoggedIn(user, "Nombre de usuario cambiado."));
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
 
 // ── RECUPERAR CONTRASEÑA (issue #199) ───────────────────────────────────────
 
@@ -324,8 +394,10 @@ app.MapPost("/password/reset", async (ResetPasswordRequest request, AppDbContext
         return invalid;
 
     user.PasswordHash = new PasswordHasher<User>().HashPassword(user, request.NewPassword);
+    user.SessionVersion++; // cierra las sesiones abiertas en cualquier dispositivo (issue #326)
     entry.UsedAt = DateTime.UtcNow;
     await db.SaveChangesAsync();
+    await WebSocketHandler.DisconnectUserAsync(user.Username);
 
     return Results.Ok(new { Success = true, Message = "Contraseña cambiada. Ya puedes iniciar sesión." });
 }).RequireRateLimiting(RateLimits.PasswordReset);
@@ -368,8 +440,59 @@ app.MapPost("/match/result", async (MatchResultRequest request, ClaimsPrincipal 
 
     await db.SaveChangesAsync();
 
-    return Results.Ok(new { Success = true });
+    var earned = DiamondRules.EarnedFor(request.Score);
+    var total = await DiamondRules.ChangeAsync(db, userId, earned);
+    return Results.Ok(new { Success = true, DiamondsEarned = earned, Diamonds = total });
 }).RequireAuthorization().RequireRateLimiting(RateLimits.MatchResult);
+
+// Saldo de diamantes (issue #201).
+app.MapGet("/me/diamonds", async (ClaimsPrincipal user, AppDbContext db) =>
+{
+    var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    return Results.Ok(new { Diamonds = await db.Users.Where(u => u.Id == userId).Select(u => u.Diamonds).FirstAsync() });
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
+
+// Tienda de skins (issue #115): catálogo con lo que ya tiene el jugador y su saldo.
+app.MapGet("/shop/skins", async (ClaimsPrincipal user, AppDbContext db) =>
+{
+    var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var owned = await db.UserSkins.Where(s => s.UserId == userId).Select(s => s.SkinId).ToListAsync();
+    var diamonds = await db.Users.Where(u => u.Id == userId).Select(u => u.Diamonds).FirstAsync();
+    return Results.Ok(new
+    {
+        Diamonds = diamonds,
+        Skins = SkinCatalog.All.Select(s => new { s.Id, s.Character, s.Price, Owned = owned.Contains(s.Id) })
+    });
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
+
+app.MapPost("/shop/skins/unlock", async (UnlockSkinRequest request, ClaimsPrincipal user, AppDbContext db) =>
+{
+    static IResult Error(string message, string code) => Results.BadRequest(new { Success = false, Message = message, Code = code });
+
+    var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var skin = SkinCatalog.Find(request.SkinId);
+    if (skin == null)
+        return Error("Esa skin no existe.", ErrorCodes.SkinNotFound);
+    if (await db.UserSkins.AnyAsync(s => s.UserId == userId && s.SkinId == skin.Id))
+        return Error("Ya tienes esa skin.", ErrorCodes.SkinAlreadyOwned);
+
+    // La skin y el cobro se guardan juntos: o los dos o ninguno.
+    db.UserSkins.Add(new UserSkin { UserId = userId, SkinId = skin.Id });
+    int? diamonds;
+    try
+    {
+        diamonds = await DiamondRules.ChangeAsync(db, userId, -skin.Price);
+    }
+    catch (DbUpdateException e) when (e is not DbUpdateConcurrencyException)
+    {
+        // Dos compras iguales a la vez: la segunda choca con la clave y no cobra.
+        return Error("Ya tienes esa skin.", ErrorCodes.SkinAlreadyOwned);
+    }
+
+    return diamonds == null
+        ? Error("No tienes diamantes suficientes.", ErrorCodes.NotEnoughDiamonds)
+        : Results.Ok(new { Success = true, SkinId = skin.Id, Diamonds = diamonds });
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
 
 app.MapGet("/ranking", async (AppDbContext db) =>
 {
@@ -470,6 +593,17 @@ if (app.Environment.IsDevelopment())
     app.MapGet("/debug/online", () => Results.Ok(WebSocketHandler.GetOnlineUsers()));
 
 app.Run();
+
+// Respuesta de sesión iniciada, igual con contraseña y con Google.
+LoginResponse LoggedIn(User user, string message) => new()
+{
+    Success = true,
+    Message = message,
+    UserId = user.Id,
+    Username = user.Username,
+    Email = user.Email,
+    Token = SessionTokens.Create(user, builder.Configuration)
+};
 
 // Para las pruebas de integración (WebApplicationFactory).
 public partial class Program;

@@ -4,10 +4,11 @@ Registro de los packs de música revisados para NeonStrike2D. El texto de cada l
 de la página de origen (consultada el 24/11/2026). Solo se usan packs gratuitos que permiten el uso comercial
 en un juego publicado en Google Play sin pedir atribución.
 
-La música nueva sale de un único pack: Retro Synthwave Music Pack (CC0). Además se mantienen las tres pistas que
-ya tenía el juego (ver "Pistas anteriores").
+Desde la v1.0.4 las pistas de zona, crescendo y jefe son propias: las genera `scripts/musica/generar_musica.py`
+(síntesis con numpy y scipy, sin muestras ni grabaciones de terceros). No necesitan licencia externa. Además se
+mantienen las tres pistas que ya tenía el juego (ver "Pistas anteriores").
 
-## Pack usado
+## Pack retirado en la v1.0.4
 
 ### Retro Synthwave Music Pack (Swarajthegreat)
 
@@ -74,28 +75,28 @@ ya tenía el juego (ver "Pistas anteriores").
 
 ## Pistas usadas
 
-Las 15 pistas nuevas son del Retro Synthwave Music Pack (CC0). El menú conserva su pista anterior.
+Todas en `Assets/Music/`. El menú conserva `MusicMainMenu.ogg` (ver abajo).
 
-| Hueco | Archivo en `Assets/Music/` | Pista original |
+| Archivo | Estilo | BPM |
 |---|---|---|
-| Menú principal | `MusicMainMenu.ogg` | Pista anterior (ver abajo) |
-| Zona Level1 | `MusicZoneLevel1.ogg` | Skyline |
-| Zona TheGrid | `MusicZoneTheGrid.ogg` | Sunset |
-| Zona PlasmaFrontier | `MusicZonePlasmaFrontier.ogg` | Neon |
-| Zona DroneHive | `MusicZoneDroneHive.ogg` | Synthwave |
-| Zona CorruptedSignalZone | `MusicZoneCorruptedSignalZone.ogg` | Midnight |
-| Zona CoreChamber | `MusicZoneCoreChamber.ogg` | Nostalgia |
-| Zona Sector7 | `MusicZoneSector7.ogg` | Chase |
-| Crescendo A (niveles 1, 3 y 5) | `MusicCrescendoA.ogg` | Future |
-| Crescendo B (niveles 2, 4 y 6) | `MusicCrescendoB.ogg` | Cruise |
-| Jefe Sentinel (Level1) | `MusicBossSentinel.ogg` | Traveler |
-| Jefe DataCrawler (TheGrid) | `MusicBossDataCrawler.ogg` | Cosmic |
-| Jefe Bulwark (PlasmaFrontier) | `MusicBossBulwark.ogg` | Arcade |
-| Jefe Hivemind (DroneHive) | `MusicBossHivemind.ogg` | Heartbeat |
-| Jefe Specter (CorruptedSignalZone) | `MusicBossSpecter.ogg` | Dreams |
-| Jefe NexusCore (CoreChamber) | `MusicBossNexusCore.ogg` | Pixel |
+| `MusicZoneLevel1.ogg` | darksynth | 140 |
+| `MusicZoneTheGrid.ogg` | darksynth | 146 |
+| `MusicZonePlasmaFrontier.ogg` | breaks | 150 |
+| `MusicZoneDroneHive.ogg` | industrial | 142 |
+| `MusicZoneCorruptedSignalZone.ogg` | breaks | 160 |
+| `MusicZoneCoreChamber.ogg` | industrial | 152 |
+| `MusicZoneSector7.ogg` | darksynth | 158 |
+| `MusicCrescendoA.ogg` | darksynth | 166 |
+| `MusicCrescendoB.ogg` | industrial | 168 |
+| `MusicBossSentinel.ogg` | hardcore | 176 |
+| `MusicBossDataCrawler.ogg` | hardcore | 182 |
+| `MusicBossBulwark.ogg` | hardcore | 170 |
+| `MusicBossHivemind.ogg` | hardcore | 188 |
+| `MusicBossSpecter.ogg` | hardcore | 194 |
+| `MusicBossNexusCore.ogg` | hardcore | 200 |
 
-Pistas del pack que no se usan ni entran en el repositorio: Digital, Nights, Electric, Waves y Time.
+Para volver a generarlas: `python3 generar_musica.py` (necesita numpy, scipy y ffmpeg). Después se nivelan a
+-14,5 LUFS las zonas y crescendos y a -13 LUFS los jefes.
 
 ## Pistas anteriores
 

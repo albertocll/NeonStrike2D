@@ -14,9 +14,16 @@ public class AppDbContext : DbContext
     public DbSet<GameResult> GameResults => Set<GameResult>();
     public DbSet<Friendship> Friendships => Set<Friendship>();
     public DbSet<PasswordResetCode> PasswordResetCodes => Set<PasswordResetCode>();
+    public DbSet<UserSkin> UserSkins => Set<UserSkin>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Una cuenta de Google, un solo usuario (issue #75). Admite nulos.
+        modelBuilder.Entity<User>().HasIndex(u => u.GoogleSubject).IsUnique();
+
+        // Dos cambios de saldo a la vez no se pisan (issue #201).
+        modelBuilder.Entity<User>().Property(u => u.Diamonds).IsConcurrencyToken();
+
         // GameSession — relaciones con User
         modelBuilder.Entity<GameSession>()
             .HasOne(g => g.Player1)
@@ -71,5 +78,14 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<PasswordResetCode>().Property(c => c.EmailHash).HasMaxLength(64);
         modelBuilder.Entity<PasswordResetCode>().HasIndex(c => c.EmailHash);
         modelBuilder.Entity<PasswordResetCode>().HasIndex(c => c.ExpiresAt);
+
+        // Skins desbloqueadas (issue #115): una fila por jugador y skin; se borran con la cuenta.
+        modelBuilder.Entity<UserSkin>().HasKey(s => new { s.UserId, s.SkinId });
+        modelBuilder.Entity<UserSkin>().Property(s => s.SkinId).HasMaxLength(32);
+        modelBuilder.Entity<UserSkin>()
+            .HasOne(s => s.User)
+            .WithMany()
+            .HasForeignKey(s => s.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

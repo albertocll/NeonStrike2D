@@ -18,6 +18,15 @@ public static class AccountRules
 
     public static bool IsValidUsername(string username) => UsernamePattern.IsMatch(username);
 
+    // Nombre propuesto a partir del nombre de Google (issue #75): sin tildes ni signos y con sitio
+    // para un sufijo de hasta 4 cifras si ya está cogido.
+    public static string BaseUsername(string source)
+    {
+        var name = Regex.Replace(source.Normalize(System.Text.NormalizationForm.FormD), "[^A-Za-z0-9_]", "");
+        if (name.Length < 3) name = "Player";
+        return name.Length > 12 ? name[..12] : name;
+    }
+
     public static bool IsValidEmail(string email) =>
         email.Length <= EmailMaxLength && EmailPattern.IsMatch(email) && !email.Contains("..");
 

@@ -1,11 +1,9 @@
 using System.Collections.Concurrent;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net.WebSockets;
-using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NeonStrike2D.Backend.Api.Data;
 using NeonStrike2D.Backend.Api.Security;
@@ -106,11 +104,8 @@ public static class WebSocketHandler
             var options = context.RequestServices.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
                 .Get(JwtBearerDefaults.AuthenticationScheme);
             var principal = new JwtSecurityTokenHandler().ValidateToken(token, options.TokenValidationParameters, out _);
-            if (!int.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
-                return (TokenStatus.Invalid, null);
-
             var db = context.RequestServices.GetRequiredService<AppDbContext>();
-            var username = await db.Users.Where(u => u.Id == userId).Select(u => u.Username).FirstOrDefaultAsync();
+            var username = await SessionTokens.CurrentUsernameAsync(principal, db);
             return username == null ? (TokenStatus.Invalid, null) : (TokenStatus.Valid, username);
         }
         catch (Exception)

@@ -69,6 +69,9 @@ public class PlayerSpawner : MonoBehaviour
                 if (anim && data.animatorController)
                     anim.runtimeAnimatorController = data.animatorController;
 
+                // Skin equipada (issue #115). El sprite del cuerpo es el de la raíz del prefab.
+                SkinLook.Apply(player.GetComponent<SpriteRenderer>(), data.characterName);
+
                 var sync = player.AddComponent<PlayerSync>();
                 sync.Init(roomId, true);
                 PlayerTargets.Local = player.transform;

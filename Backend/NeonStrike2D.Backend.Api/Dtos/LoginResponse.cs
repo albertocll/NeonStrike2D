@@ -9,6 +9,9 @@ public class LoginResponse
     public string Email { get; set; } = string.Empty;
     public string Token { get; set; } = string.Empty;
 
+    // Solo en /auth/google: la cuenta se acaba de crear y el cliente ofrece elegir nombre (issue #75).
+    public bool IsNewAccount { get; set; }
+
     // Código del error para que el cliente lo traduzca; vacío si todo va bien.
     public string? Code { get; set; }
 }

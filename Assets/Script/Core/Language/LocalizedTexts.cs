@@ -12,6 +12,7 @@ public static class LocalizedTexts
         { "menu.play", ("jugar", "play") },
         { "menu.login", ("iniciar sesion", "login") },
         { "menu.signup", ("registrarse", "sign up") },
+        { "menu.guest", ("jugar como invitado", "play as guest") },
         { "menu.options", ("opciones", "options") },
         { "menu.about", ("acerca de", "about") },
         { "menu.exit", ("salir", "exit") },
@@ -20,13 +21,10 @@ public static class LocalizedTexts
         { "register.title", ("registro", "sign up") },
 
         // Recuperar contraseña (Orbitronio)
-        { "forgot.title", ("recuperar contrasena", "reset password") },
+        { "forgot.title", ("recuperar clave", "reset password") },
         { "forgot.send", ("pedir codigo", "get code") },
-        { "reset.title", ("nueva contrasena", "new password") },
+        { "reset.title", ("nueva clave", "new password") },
         { "reset.confirm", ("cambiar", "change") },
-
-        // Menú principal (Roboto)
-        { "menu.guest", ("JUGAR COMO INVITADO", "PLAY AS GUEST") },
 
         // Opciones (Orbitronio)
         { "options.music", ("musica", "music") },
@@ -50,34 +48,44 @@ public static class LocalizedTexts
         { "exit.yes", ("si", "yes") },
         { "exit.no", ("no", "no") },
 
-        // Login y registro (Roboto y LiberationSans)
-        { "login.userLabel", ("Correo o usuario", "Email or username") },
-        { "login.passwordLabel", ("Contraseña", "Password") },
-        { "login.noAccount", ("¿No tienes cuenta?", "No account?") },
-        { "login.remember", ("Recordar cuenta", "Remember me") },
-        { "register.usernameLabel", ("Usuario", "Username") },
-        { "register.emailLabel", ("Correo", "Email") },
-        { "register.haveAccount", ("¿Ya tienes cuenta?", "Have an account?") },
+        // Login y registro: etiquetas y enlaces en Orbitronio (sin eñes, tildes ni signos); lo que se escribe, en Roboto
+        { "login.userLabel", ("correo o usuario", "email or username") },
+        { "login.passwordLabel", ("clave", "password") },
+        { "login.noAccount", ("no tienes cuenta", "no account") },
+        { "login.remember", ("recordar cuenta", "remember me") },
+        { "register.usernameLabel", ("usuario", "username") },
+        { "register.emailLabel", ("correo", "email") },
+        { "register.haveAccount", ("ya tienes cuenta", "have an account") },
         { "placeholder.userOrEmail", ("correo o usuario", "email or username") },
-        { "placeholder.password", ("contraseña", "password") },
+        { "placeholder.password", ("clave", "password") },
         { "placeholder.username", ("usuario", "username") },
         { "placeholder.email", ("correo", "email") },
         { "placeholder.friendName", ("nombre de usuario", "username") },
 
-        // Recuperar contraseña (Roboto y LiberationSans)
-        { "login.forgotPassword", ("¿Olvidaste tu contraseña?", "Forgot password?") },
-        { "reset.codeLabel", ("Código", "Code") },
-        { "reset.newPasswordLabel", ("Contraseña nueva", "New password") },
-        { "reset.repeatLabel", ("Repite la contraseña", "Repeat password") },
-        { "reset.noCode", ("¿No te ha llegado?", "Didn't get it?") },
+        // Recuperar contraseña: igual, etiquetas en Orbitronio y placeholder en Roboto
+        { "login.forgotPassword", ("he olvidado la clave", "forgot password") },
+        { "reset.codeLabel", ("codigo", "code") },
+        { "reset.newPasswordLabel", ("clave nueva", "new password") },
+        { "reset.repeatLabel", ("repite la clave", "repeat password") },
+        { "reset.noCode", ("no te ha llegado", "no code yet") },
         { "placeholder.code", ("código de 6 cifras", "6 digit code") },
-        { "placeholder.newPassword", ("contraseña nueva", "new password") },
-        { "placeholder.repeatPassword", ("repite la contraseña", "repeat password") },
+        { "placeholder.newPassword", ("clave nueva", "new password") },
+        { "placeholder.repeatPassword", ("repite la clave", "repeat password") },
 
         // Ventana de escritura (botones en Orbitronio, nombre del campo en la fuente del campo)
         { "entry.accept", ("aceptar", "accept") },
         { "entry.cancel", ("cancelar", "cancel") },
         { "entry.friendName", ("Nombre de usuario", "Username") },
+
+        // Entrar con Google (issue #75): título y botón en Orbitronio, mensajes en Roboto
+        { "username.title", ("elige tu nombre", "choose your name") },
+        { "username.confirm", ("aceptar", "accept") },
+        { "username.saving", ("Guardando...", "Saving...") },
+        { "google.unavailable", ("El inicio de sesión con Google no está disponible.", "Google sign-in is not available.") },
+        { "google.error", ("No se pudo iniciar sesión con Google.", "Could not sign in with Google.") },
+        { "google.cancelled", ("Inicio de sesión cancelado.", "Sign-in cancelled.") },
+        { "google.otherAccount", ("Ese correo ya está vinculado a otra cuenta de Google.", "That email is already linked to another Google account.") },
+        { "google.useGoogle", ("Esta cuenta entra con el botón de Google.", "This account signs in with the Google button.") },
 
         // Mensajes de login y registro (Roboto)
         { "msg.fillFields", ("Rellena todos los campos.", "Fill in all fields.") },
@@ -127,10 +135,43 @@ public static class LocalizedTexts
 
         // Selección de personaje (Orbitronio)
         { "select.title", ("elige personaje", "choose character") },
+        { "select.diamonds", ("diamantes {0}", "diamonds {0}") },
         { "select.confirm", ("elegir", "select") },
+        { "full.buy", ("desbloquear {0}", "unlock {0}") },
+        { "full.note", ("Un solo pago desbloquea a Cyrus, Nyx y Atlas", "One payment unlocks Cyrus, Nyx and Atlas") },
+        { "full.connecting", ("abriendo tienda", "opening store") },
+        { "full.buying", ("comprando", "purchasing") },
+        { "full.pending", ("pago pendiente", "payment pending") },
+        { "full.retry", ("reintentar tienda", "retry store") },
+        { "full.androidOnly", ("disponible en android", "available on android") },
         { "role.balanced", ("dron ia equilibrado", "balanced ai drone") },
         { "role.stealth", ("dron ia sigiloso", "stealth ai drone") },
         { "role.assault", ("dron ia de asalto", "assault ai drone") },
+        { "role.armored", ("dron ia blindado", "armored ai drone") },
+
+        // Tienda de skins (issue #115, Orbitronio)
+        { "shop.title", ("tienda de skins", "skin shop") },
+        { "shop.buy", ("comprar {0}", "buy {0}") },
+        { "shop.equip", ("equipar", "equip") },
+        { "shop.locked", ("bloqueada", "locked") },
+        { "shop.remove", ("quitar", "remove") },
+        { "shop.confirm", ("confirmar", "confirm") },
+        { "shop.needLogin", ("inicia sesion para ver la tienda", "log in to open the shop") },
+        { "shop.open", ("tienda", "shop") },
+        { "shop.loading", ("cargando tienda", "loading shop") },
+        { "shop.offline", ("tienda no disponible", "shop offline") },
+        { "shop.error", ("no se ha podido comprar", "purchase failed") },
+        { "shop.notEnough", ("te faltan diamantes", "not enough diamonds") },
+        { "shop.alreadyOwned", ("ya la tienes", "you already have it") },
+        { "shop.notFound", ("esa skin no existe", "skin not found") },
+        { "skin.violet-1", ("violet jade", "violet jade") },
+        { "skin.violet-2", ("violet solar", "violet solar") },
+        { "skin.cyrus-1", ("cyrus cobalto", "cyrus cobalt") },
+        { "skin.cyrus-2", ("cyrus glaciar", "cyrus glacier") },
+        { "skin.atlas-1", ("atlas magma", "atlas magma") },
+        { "skin.atlas-2", ("atlas imperial", "atlas imperial") },
+        { "skin.nyx-1", ("nyx carmesi", "nyx crimson") },
+        { "skin.nyx-2", ("nyx fantasma", "nyx phantom") },
         { "stat.attack", ("ataque", "attack") },
         { "stat.defense", ("defensa", "defense") },
         { "stat.fireRate", ("cadencia", "fire rate") },
@@ -172,6 +213,7 @@ public static class LocalizedTexts
         { "hud.hp", ("Vida {0}", "HP {0}") },
         { "hud.score", ("Puntos {0}", "Score {0}") },
         { "hud.wave", ("Oleada {0}", "Wave {0}") },
+        { "hud.combo", ("combo x{0}", "combo x{0}") },
 
         // Pausa (Orbitronio)
         { "pause.title", ("pausa", "pause") },
@@ -185,8 +227,11 @@ public static class LocalizedTexts
         { "gameOver.restart", ("Reiniciar", "Restart") },
         { "gameOver.home", ("Inicio", "Menu") },
         { "gameOver.scores", ("Puntuaciones", "Scores") },
-        { "gameOver.wave", ("Oleada alcanzada {0}", "Wave reached {0}") },
-        { "gameOver.score", ("Puntos {0}", "Score {0}") },
+        { "gameOver.wave", ("oleada alcanzada {0}", "wave reached {0}") },
+        { "gameOver.score", ("puntos {0}", "score {0}") },
+        { "gameOver.newBest", ("nuevo record", "new best") },
+        { "gameOver.missing", ("te faltan {0} puntos para tu record", "{0} points to beat your best") },
+        { "gameOver.diamonds", ("diamantes ganados {0}   total {1}", "diamonds earned {0}   total {1}") },
 
         // Ranking
         { "ranking.title", ("ranking", "ranking") },
@@ -194,7 +239,7 @@ public static class LocalizedTexts
         { "ranking.noSession", ("Ranking no disponible sin sesión iniciada.", "Log in to see the ranking.") },
         { "ranking.noResponse", ("No se pudo conectar con el servidor.", "Could not connect to the server.") },
         { "ranking.error", ("No se pudo cargar el ranking.", "Could not load the ranking.") },
-        { "ranking.wave", ("Oleada {0}", "Wave {0}") },
+        { "ranking.wave", ("oleada {0}", "wave {0}") },
     };
 
     // Mensajes que el backend devuelve en español y que el cliente enseña al jugador.
@@ -238,6 +283,14 @@ public static class LocalizedTexts
         { "CODE_EXPIRED", "server.codeExpired" },
         { "CODE_USED", "server.codeUsed" },
         { "TOO_MANY_ATTEMPTS", "server.tooManyAttempts" },
+        { "GOOGLE_UNAVAILABLE", "google.unavailable" },
+        { "GOOGLE_INVALID_TOKEN", "google.error" },
+        { "GOOGLE_EMAIL_NOT_VERIFIED", "google.error" },
+        { "GOOGLE_OTHER_ACCOUNT", "google.otherAccount" },
+        { "USE_GOOGLE", "google.useGoogle" },
+        { "SKIN_NOT_FOUND", "shop.notFound" },
+        { "SKIN_ALREADY_OWNED", "shop.alreadyOwned" },
+        { "NOT_ENOUGH_DIAMONDS", "shop.notEnough" },
     };
 
     public static IEnumerable<string> Keys => Texts.Keys;

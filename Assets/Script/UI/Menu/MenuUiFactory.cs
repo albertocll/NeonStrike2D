@@ -34,6 +34,15 @@ public static class MenuUiFactory
         localized.Key = key;
     }
 
+    // Texto que pasa a escribirse desde código. La clave se vacía porque el componente no desaparece
+    // hasta el final del frame y podría volver a escribir encima.
+    public static void RemoveKey(Component text)
+    {
+        if (text == null || !text.TryGetComponent(out LocalizedText localized)) return;
+        localized.Key = "";
+        Object.Destroy(localized);
+    }
+
     // Etiqueta centrada que ocupa todo su padre, en una línea y con tamaño de fuente fijo.
     public static void SetupLabel(TMP_Text label, string text, float fontSize)
     {
@@ -43,7 +52,8 @@ public static class MenuUiFactory
         label.fontSize = fontSize;
         label.fontStyle &= ~StylesNotAllowed;
         label.textWrappingMode = TextWrappingModes.NoWrap;
-        label.alignment = TextAlignmentOptions.Center;
+        label.margin = Vector4.zero;
+        label.alignment = TextAlignmentOptions.Midline; // centrado por la letra: Orbitronio cae baja con Center
         Stretch(label.rectTransform);
     }
 
@@ -66,7 +76,7 @@ public static class MenuUiFactory
         t.enableAutoSizing = false;
         t.fontSize = fontSize;
         t.fontStyle &= ~StylesNotAllowed;
-        t.alignment = TextAlignmentOptions.Center;
+        t.alignment = wrap ? TextAlignmentOptions.Center : TextAlignmentOptions.Midline;
         t.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
         t.raycastTarget = false;
 

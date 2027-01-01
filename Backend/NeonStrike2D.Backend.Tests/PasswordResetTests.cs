@@ -333,6 +333,38 @@ public class PasswordResetTests : IClassFixture<ApiFactory>
         }
     }
 
+    // ── Sesiones abiertas (issue #326) ───────────────────────────────────────
+
+    private async Task<string> TokenAsync(string email, string password)
+    {
+        var response = await Client().PostAsJsonAsync("/login", new { email, password });
+        return (await BodyAsync(response)).GetProperty("token").GetString()!;
+    }
+
+    private async Task<HttpStatusCode> MeStatusAsync(string token)
+    {
+        var client = Client();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        return (await client.GetAsync("/me")).StatusCode;
+    }
+
+    [Fact]
+    public async Task CambiarLaContrasena_CierraLasSesionesAbiertas()
+    {
+        var email = await NewUserEmailAsync("Sesiones");
+        var oldToken = await TokenAsync(email, OldPassword);
+        Assert.Equal(HttpStatusCode.OK, await MeStatusAsync(oldToken));
+
+        await ResetAsync(email, await RequestCodeAsync(email));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await MeStatusAsync(oldToken));
+        await Assert.ThrowsAnyAsync<Exception>(() => WsClient.ConnectAsync(factory, oldToken));
+
+        var newToken = await TokenAsync(email, NewPassword);
+        Assert.Equal(HttpStatusCode.OK, await MeStatusAsync(newToken));
+        await using var ws = await WsClient.ConnectAsync(factory, newToken);
+    }
+
     // ── Brevo sin configurar ─────────────────────────────────────────────────
 
     [Fact]

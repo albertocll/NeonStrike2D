@@ -1,0 +1,38 @@
+name: backend
+
+on:
+  pull_request:
+    paths: ["Backend/**", ".github/workflows/backend.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pruebas
+          POSTGRES_DB: pruebas
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      Jwt__Key: clave_de_prueba_solo_para_ci_0123456789abcdef
+      Jwt__Issuer: NeonStrike2DPruebas
+      Jwt__Audience: NeonStrike2DPruebas
+      ConnectionStrings__DefaultConnection: Host=localhost;Database=pruebas;Username=postgres;Password=pruebas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Pruebas
+        run: dotnet test Backend/NeonStrike2D.Backend.Tests --logger "console;verbosity=normal"
+      - name: Migraciones al día y aplicables en PostgreSQL
+        working-directory: Backend/NeonStrike2D.Backend.Api
+        run: |
+          dotnet tool install --global dotnet-ef --version 9.0.4
+          dotnet ef migrations has-pending-model-changes
+          dotnet ef database update

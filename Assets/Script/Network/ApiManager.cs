@@ -10,6 +10,12 @@ public class ApiManager : MonoBehaviour
 
     [SerializeField] private string serverUrl = "https://neonstrike2d-production.up.railway.app";
 
+    // ID de cliente OAuth de tipo "Aplicación web" de Google Cloud (issue #75). El mismo valor que
+    // Google__ClientId en el servidor. No es secreto. Vacío, el botón de Google no se muestra.
+    [SerializeField] private string googleWebClientId = "";
+
+    public string GoogleWebClientId => googleWebClientId;
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -27,6 +33,22 @@ public class ApiManager : MonoBehaviour
         var body = JsonUtility.ToJson(new LoginRequest { email = email, password = password });
         var result = await PostAsync("/login", body);
         return JsonUtility.FromJson<LoginResponse>(result);
+    }
+
+    // LOGIN CON GOOGLE (issue #75): el servidor verifica el id_token y devuelve el mismo token que /login.
+    public async Task<LoginResponse> LoginWithGoogleAsync(string idToken)
+    {
+        var body = JsonUtility.ToJson(new GoogleLoginRequest { idToken = idToken });
+        var result = await PostAsync("/auth/google", body);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<LoginResponse>(result);
+    }
+
+    // CAMBIO DE NOMBRE (issue #75): devuelve un token nuevo con el nombre cambiado.
+    public async Task<LoginResponse> ChangeUsernameAsync(string username)
+    {
+        var body = JsonUtility.ToJson(new ChangeUsernameRequest { username = username });
+        var result = await SendAsync("PUT", "/me/username", body, NetworkManager.Instance.Token);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<LoginResponse>(result);
     }
 
     // REGISTRO
@@ -79,8 +101,8 @@ public class ApiManager : MonoBehaviour
         return await GetAsync("/ranking");
     }
 
-    // GUARDAR RESULTADO
-    public async Task SaveMatchResultAsync(int userId, int bestWave, int score = 0)
+    // GUARDAR RESULTADO: devuelve los diamantes ganados y el saldo (issue #201), o null si no llega respuesta.
+    public async Task<MatchResultResponse> SaveMatchResultAsync(int userId, int bestWave, int score = 0)
     {
         var body = JsonUtility.ToJson(new MatchResultRequest
         {
@@ -88,7 +110,36 @@ public class ApiManager : MonoBehaviour
             bestWave = bestWave,
             score = score
         });
-        await PostAsync("/match/result", body, NetworkManager.Instance.Token);
+        var result = await PostAsync("/match/result", body, NetworkManager.Instance.Token);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<MatchResultResponse>(result);
+    }
+
+    // SALDO DE DIAMANTES (issue #201): null si no hay sesión o falla la red.
+    public async Task<int?> GetDiamondsAsync()
+    {
+        if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token)) return null;
+        var result = await GetAsync("/me/diamonds", NetworkManager.Instance.Token);
+        if (string.IsNullOrEmpty(result)) return null;
+        return JsonUtility.FromJson<DiamondsResponse>(result).diamonds;
+    }
+
+    // TIENDA DE SKINS (issue #115): catálogo con lo que ya tiene el jugador y su saldo. null si no
+    // hay sesión o falla la red.
+    public async Task<ShopSkinsResponse> GetShopSkinsAsync()
+    {
+        if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token)) return null;
+        var result = await GetAsync("/shop/skins", NetworkManager.Instance.Token);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<ShopSkinsResponse>(result);
+    }
+
+    // DESBLOQUEAR SKIN (issue #115): el cliente solo manda el id, el precio lo pone el servidor.
+    // null si falla la red; si no hay saldo o ya la tiene, devuelve success=false con el código.
+    public async Task<UnlockSkinResponse> UnlockSkinAsync(string skinId)
+    {
+        if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token)) return null;
+        var body = JsonUtility.ToJson(new UnlockSkinRequest { skinId = skinId });
+        var result = await PostAsync("/shop/skins/unlock", body, NetworkManager.Instance.Token);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<UnlockSkinResponse>(result);
     }
 
     // AMIGOS
@@ -108,9 +159,12 @@ public class ApiManager : MonoBehaviour
     }
 
     // HTTP POST
-    private async Task<string> PostAsync(string endpoint, string json, string token = null)
+    private Task<string> PostAsync(string endpoint, string json, string token = null) =>
+        SendAsync("POST", endpoint, json, token);
+
+    private async Task<string> SendAsync(string method, string endpoint, string json, string token)
     {
-        var request = new UnityWebRequest($"{serverUrl}{endpoint}", "POST");
+        var request = new UnityWebRequest($"{serverUrl}{endpoint}", method);
         byte[] bodyRaw = Encoding.UTF8.GetBytes(json);
         request.uploadHandler = new UploadHandlerRaw(bodyRaw);
         request.downloadHandler = new DownloadHandlerBuffer();
@@ -174,7 +228,9 @@ public class ApiManager : MonoBehaviour
 
 // DTOs
 [Serializable] public class LoginRequest { public string email; public string password; }
-[Serializable] public class LoginResponse { public bool success; public string message; public string code; public int userId; public string username; public string email; public string token; }
+[Serializable] public class LoginResponse { public bool success; public string message; public string code; public int userId; public string username; public string email; public string token; public bool isNewAccount; }
+[Serializable] public class GoogleLoginRequest { public string idToken; }
+[Serializable] public class ChangeUsernameRequest { public string username; }
 // /me devuelve userId como texto porque sale directamente del claim del JWT.
 [Serializable] public class MeResponse { public string userId; public string username; public string email; }
 [Serializable] public class RegisterRequest { public string username; public string email; public string password; }
@@ -183,7 +239,14 @@ public class ApiManager : MonoBehaviour
 [Serializable] public class ResetPasswordRequest { public string email; public string code; public string newPassword; }
 [Serializable] public class RankingEntry { public int userId; public string username; public int bestWave; public int score; }
 [Serializable] public class RankingList { public RankingEntry[] items; }
+[Serializable] public class MatchResultResponse { public bool success; public int diamondsEarned; public int diamonds; }
+[Serializable] public class DiamondsResponse { public int diamonds; }
 [Serializable] public class MatchResultRequest { public int userId; public int bestWave; public int score; }
 [Serializable] public class FriendRequestResponse { public bool success; public string message; public string code; }
 [Serializable] public class OnlineFriendsResponse { public string[] items; }
 [Serializable] public class UserResponse { public int userId; public string username; }
+// Tienda de skins (issue #115). El servidor manda los campos en minúscula (id, character, price, owned).
+[Serializable] public class ShopSkinsResponse { public int diamonds; public ShopSkinDto[] skins; }
+[Serializable] public class ShopSkinDto { public string id; public string character; public int price; public bool owned; }
+[Serializable] public class UnlockSkinRequest { public string skinId; }
+[Serializable] public class UnlockSkinResponse { public bool success; public string message; public string code; public string skinId; public int diamonds; }

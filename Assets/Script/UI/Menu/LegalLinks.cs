@@ -13,7 +13,7 @@ public class LegalLinks : MonoBehaviour
 
     private const string KeyPrivacy = "options.privacy";
     private const string KeyTerms = "options.terms";
-    private const float FontSize = 20f;
+    private const float FontSize = 24f;
     private static readonly Vector2 LinkSize = new Vector2(330f, 36f);
     private static readonly Color LinkColor = Color.white;
 

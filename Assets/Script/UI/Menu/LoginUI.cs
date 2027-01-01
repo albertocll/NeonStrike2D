@@ -35,6 +35,15 @@ public class LoginUI : MonoBehaviour
     [Header("Invitado")]
     [SerializeField] private Button buttonGuest;
 
+    [Header("Google (issue #75)")]
+    [SerializeField] private Sprite googleButtonSprite;
+
+    private Button buttonGoogle;
+    private ChooseUsernamePanel chooseUsername;
+
+    private static readonly Vector2 GoogleButtonPosition = new Vector2(0f, -236f);
+    private static readonly Vector2 GoogleButtonSize = new Vector2(270f, 60f);
+
     private const string KEY_EMAIL = "remembered_email";
     private const string KEY_TOKEN = "remembered_token";
     private const string KEY_REMEMBER = "remember_me";
@@ -60,9 +69,7 @@ public class LoginUI : MonoBehaviour
         buttonCloseReg.onClick.AddListener(() => menuManager.CerrarPaneles());
 
         // No deja escribir ni pegar caracteres fuera de la regla del nombre de usuario.
-        inputUsername.characterLimit = UsernameMaxLength;
-        inputUsername.onValidateInput = (text, index, c) =>
-            (c < 128 && (char.IsLetterOrDigit(c) || c == '_')) ? c : '\0';
+        LimitToUsername(inputUsername);
 
         if (PlayerPrefs.GetInt(KEY_REMEMBER, 0) == 1)
         {
@@ -71,6 +78,93 @@ public class LoginUI : MonoBehaviour
         }
 
         BuildPasswordRecovery();
+        BuildGoogle();
+    }
+
+    public static void LimitToUsername(TMP_InputField input)
+    {
+        input.characterLimit = UsernameMaxLength;
+        input.onValidateInput = (text, index, c) =>
+            (c < 128 && (char.IsLetterOrDigit(c) || c == '_')) ? c : '\0';
+    }
+
+    // Botón oficial de Google debajo del login normal. Solo en Android y con el ID de cliente puesto;
+    // en el Editor se enseña siempre para revisar el diseño.
+    private void BuildGoogle()
+    {
+        bool configured = ApiManager.Instance != null && !string.IsNullOrWhiteSpace(ApiManager.Instance.GoogleWebClientId);
+        if (googleButtonSprite == null || !(Application.isEditor || (GoogleSignIn.IsSupported && configured))) return;
+
+        var go = new GameObject("ButtonGoogle", typeof(RectTransform), typeof(Image), typeof(Button));
+        var rect = (RectTransform)go.transform;
+        rect.SetParent(inputEmail.transform.parent, false);
+        rect.anchoredPosition = GoogleButtonPosition;
+        rect.sizeDelta = GoogleButtonSize;
+        var image = go.GetComponent<Image>();
+        image.sprite = googleButtonSprite;
+        image.preserveAspect = true;
+        buttonGoogle = go.GetComponent<Button>();
+        buttonGoogle.onClick.AddListener(OnGoogleClicked);
+
+        // Hueco para el botón: el mensaje y el enlace de registro bajan.
+        MoveDown(textFeedbackLogin.rectTransform, 74f);
+        MoveDown((RectTransform)buttonGoToRegister.transform, 58f);
+        foreach (Transform child in inputEmail.transform.parent)
+            if (child.name.Trim() == "TextNoAccount") MoveDown((RectTransform)child, 62f);
+
+        chooseUsername = gameObject.AddComponent<ChooseUsernamePanel>();
+        chooseUsername.Build(menuManager, inputEmailReg.transform.parent.gameObject);
+    }
+
+    private static void MoveDown(RectTransform rect, float distance) =>
+        rect.anchoredPosition += Vector2.down * distance;
+
+    // Pide el id_token al sistema y lo cambia en el servidor por el mismo token que el login normal.
+    // "Recordar cuenta" y cerrar sesión funcionan igual.
+    private async void OnGoogleClicked()
+    {
+        textFeedbackLogin.text = LanguageManager.Get("msg.connecting");
+        buttonGoogle.interactable = buttonLogin.interactable = false;
+        try
+        {
+            var (idToken, errorKey) = await GoogleSignIn.GetIdTokenAsync(ApiManager.Instance.GoogleWebClientId);
+            if (this == null) return;
+            if (string.IsNullOrEmpty(idToken))
+            {
+                textFeedbackLogin.text = LanguageManager.Get(errorKey);
+                return;
+            }
+
+            var response = await ApiManager.Instance.LoginWithGoogleAsync(idToken);
+            if (this == null) return;
+            if (response == null || !response.success)
+            {
+                textFeedbackLogin.text = LanguageManager.ServerError(response?.code, response?.message, "msg.connectError");
+                return;
+            }
+
+            NetworkManager.Instance.SetUserData(response.userId, response.username, response.token);
+            if (response.isNewAccount)
+            {
+                response = await chooseUsername.ShowAsync(response);
+                if (this == null) return;
+            }
+
+            SaveRememberedSession(response.email, response.token);
+            GameData.Username = response.username;
+            await NetworkManager.Instance.ConnectAsync();
+            menuManager.CerrarPaneles();
+            SceneLoader.Load("CharacterSelect");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"[LoginUI] Error en el login con Google: {e.GetType().Name}: {e.Message}");
+            if (this != null) textFeedbackLogin.text = LanguageManager.Get("google.error");
+        }
+        finally
+        {
+            if (this != null) buttonGoogle.interactable = buttonLogin.interactable = true;
+        }
     }
 
     // Enlace "¿Olvidaste tu contraseña?" y sus dos paneles (issue #199), copiados del panel de registro.
