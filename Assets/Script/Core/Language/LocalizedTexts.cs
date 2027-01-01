@@ -30,6 +30,7 @@ public static class LocalizedTexts
         { "options.music", ("musica", "music") },
         { "options.sfx", ("efectos", "effects") },
         { "options.leftHanded", ("modo zurdo", "left handed") },
+        { "options.manualFire", ("disparo manual", "manual fire") },
         { "options.logout", ("cerrar sesion", "log out") },
         { "options.deleteAccount", ("borrar cuenta", "delete account") },
         { "options.privacy", ("politica de privacidad", "privacy policy") },

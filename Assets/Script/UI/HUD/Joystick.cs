@@ -27,6 +27,8 @@ public class Joystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoint
 
     private RectTransform area;
     public Vector2 Direction { get; private set; }
+    // Recorrido del joystick: lo reutiliza el de disparo al clonarse de este (#252).
+    public float Range => range;
 
     private void Awake()
     {
