@@ -38,6 +38,11 @@ public class Collectible : MonoBehaviour
         if (player == null || picked) return;
         picked = true;
 
+        // Solo cuenta lo que recoge el jugador local, no la copia del otro en cooperativo.
+        var pickerHealth = player.GetComponent<PlayerHealth>();
+        if (pickerHealth != null && !pickerHealth.IsRemoteProxy)
+            RunState.CollectiblesCollected++;
+
         Debug.Log($"[Collectible] Recogido por {player.name}, tipo: {type}");
 
         if (type == CollectibleType.Score)

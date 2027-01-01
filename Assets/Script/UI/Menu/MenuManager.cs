@@ -21,6 +21,9 @@ public class MenuManager : MonoBehaviour
     {
         ShowOnly(null);
 
+        // Botón y panel de logros creados por código (issue #112), sin tocar la escena.
+        if (!TryGetComponent(out AchievementUI _)) gameObject.AddComponent<AchievementUI>();
+
         LoginUI.DeleteLegacyPassword();
         _restoreSession = LoginUI.TryRestoreSessionAsync();
     }

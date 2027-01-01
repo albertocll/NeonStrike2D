@@ -9,6 +9,16 @@ public class GameResult
     public int RoundsWon { get; set; }
     public int RoundsLost { get; set; }
     public int Score { get; set; }
+
+    // Estadísticas de la partida (issues #111/#112): enemigos eliminados por este jugador,
+    // coleccionables recogidos por él y duración. En las partidas antiguas quedan a 0.
+    public int EnemiesKilled { get; set; }
+    public int CollectiblesCollected { get; set; }
+    public int DurationSeconds { get; set; }
+
+    // Partida cooperativa (issue #112): cuenta para logros, no para el ranking ni da diamantes.
+    public bool IsCoop { get; set; }
+
     public DateTime PlayedAt { get; set; } = DateTime.UtcNow;
 
     // Navegación

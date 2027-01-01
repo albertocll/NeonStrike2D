@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NeonStrike2D.Backend.Api.Data;
 using NeonStrike2D.Backend.Api.Email;
@@ -43,7 +44,10 @@ public class ApiFactory : WebApplicationFactory<Program>
                          .ToList())
                 services.Remove(descriptor);
 
-            services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(databaseName));
+            services.AddDbContext<AppDbContext>(options => options
+                .UseInMemoryDatabase(databaseName)
+                // El borrado de cuenta usa transacción; en memoria no hay, pero no debe fallar.
+                .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
 
             // Los correos de recuperación no salen a Brevo: se quedan en FakeMailer.
             foreach (var descriptor in services.Where(d => d.ServiceType == typeof(IPasswordResetMailer)).ToList())

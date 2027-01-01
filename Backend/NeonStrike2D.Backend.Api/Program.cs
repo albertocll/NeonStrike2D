@@ -113,12 +113,24 @@ app.MapDelete("/me", async (ClaimsPrincipal user, AppDbContext db) =>
 
     await using (var tx = await db.Database.BeginTransactionAsync())
     {
-        var sessions = db.GameSessions.Where(s => s.Player1Id == userId || s.Player2Id == userId || s.WinnerId == userId);
-        await db.GameResults.Where(r => r.UserId == userId || sessions.Any(s => s.Id == r.GameSessionId)).ExecuteDeleteAsync();
-        await sessions.ExecuteDeleteAsync();
-        await db.Friendships.Where(f => f.RequesterId == userId || f.AddresseeId == userId).ExecuteDeleteAsync();
-        await db.PasswordResetCodes.Where(c => c.UserId == userId).ExecuteDeleteAsync();
-        await db.Users.Where(u => u.Id == userId).ExecuteDeleteAsync();
+        // Se carga y se borra con RemoveRange en vez de ExecuteDelete: así el borrado también
+        // funciona con la base en memoria de las pruebas (issue #112).
+        var sessions = await db.GameSessions
+            .Where(s => s.Player1Id == userId || s.Player2Id == userId || s.WinnerId == userId)
+            .ToListAsync();
+        var sessionIds = sessions.Select(s => s.Id).ToList();
+        db.GameResults.RemoveRange(await db.GameResults
+            .Where(r => r.UserId == userId || sessionIds.Contains(r.GameSessionId)).ToListAsync());
+        db.GameSessions.RemoveRange(sessions);
+        db.Friendships.RemoveRange(await db.Friendships
+            .Where(f => f.RequesterId == userId || f.AddresseeId == userId).ToListAsync());
+        db.PasswordResetCodes.RemoveRange(await db.PasswordResetCodes
+            .Where(c => c.UserId == userId).ToListAsync());
+        db.UserSkins.RemoveRange(await db.UserSkins.Where(s => s.UserId == userId).ToListAsync());
+        db.UserAchievements.RemoveRange(await db.UserAchievements
+            .Where(a => a.UserId == userId).ToListAsync());
+        db.Users.RemoveRange(await db.Users.Where(u => u.Id == userId).ToListAsync());
+        await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
 
@@ -410,12 +422,14 @@ app.MapPost("/match/result", async (MatchResultRequest request, ClaimsPrincipal 
     var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 
     // Resultado imposible con los datos del juego: no se guarda (ver MatchResultRules).
-    if (!MatchResultRules.IsValid(request.BestWave, request.Score))
+    if (!MatchResultRules.IsValid(request.BestWave, request.Score) ||
+        !MatchResultRules.AreStatsValid(request.BestWave, request.EnemiesKilled,
+            request.CollectiblesCollected, request.DurationSeconds))
         return Results.BadRequest(new { Success = false, Message = "Resultado de partida no válido.", Code = ErrorCodes.ScoreRejected });
 
     var session = new GameSession
     {
-        RoomId = $"solo_{userId}_{DateTime.UtcNow.Ticks}",
+        RoomId = $"{(request.IsCoop ? "coop" : "solo")}_{userId}_{DateTime.UtcNow.Ticks}",
         Player1Id = userId,
         Player2Id = userId,
         WinnerId = null,
@@ -435,14 +449,25 @@ app.MapPost("/match/result", async (MatchResultRequest request, ClaimsPrincipal 
         RoundsWon = request.BestWave,
         RoundsLost = 0,
         Score = request.Score,
+        EnemiesKilled = request.EnemiesKilled,
+        CollectiblesCollected = request.CollectiblesCollected,
+        DurationSeconds = request.DurationSeconds,
+        IsCoop = request.IsCoop,
         PlayedAt = DateTime.UtcNow
     });
 
     await db.SaveChangesAsync();
 
-    var earned = DiamondRules.EarnedFor(request.Score);
-    var total = await DiamondRules.ChangeAsync(db, userId, earned);
-    return Results.Ok(new { Success = true, DiamondsEarned = earned, Diamonds = total });
+    // En cooperativo no se ganan diamantes, como hasta ahora: la partida se guarda para los
+    // logros (issue #112), no para la economía ni para el ranking.
+    var earned = request.IsCoop ? 0 : DiamondRules.EarnedFor(request.Score);
+    var total = earned > 0
+        ? await DiamondRules.ChangeAsync(db, userId, earned)
+        : await db.Users.Where(u => u.Id == userId).Select(u => u.Diamonds).FirstAsync();
+
+    // Logros que esta partida acaba de desbloquear, para el aviso en pantalla (issue #112).
+    var (_, newlyUnlocked) = await AchievementRules.EvaluateAsync(db, userId);
+    return Results.Ok(new { Success = true, DiamondsEarned = earned, Diamonds = total, NewlyUnlocked = newlyUnlocked });
 }).RequireAuthorization().RequireRateLimiting(RateLimits.MatchResult);
 
 // Saldo de diamantes (issue #201).
@@ -450,6 +475,26 @@ app.MapGet("/me/diamonds", async (ClaimsPrincipal user, AppDbContext db) =>
 {
     var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
     return Results.Ok(new { Diamonds = await db.Users.Where(u => u.Id == userId).Select(u => u.Diamonds).FirstAsync() });
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
+
+// Logros del jugador (issue #112): siempre los del token, nunca los de otro id. Al pedirlos se
+// evalúan también las partidas antiguas, así que lo ya conseguido aparece desbloqueado.
+app.MapGet("/me/achievements", async (ClaimsPrincipal user, AppDbContext db) =>
+{
+    var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var (states, newlyUnlocked) = await AchievementRules.EvaluateAsync(db, userId);
+    return Results.Ok(new
+    {
+        Achievements = states.Select(a => new
+        {
+            a.Id,
+            a.Progress,
+            a.Target,
+            a.Unlocked,
+            UnlockedAt = a.UnlockedAt?.ToString("o"),
+        }),
+        NewlyUnlocked = newlyUnlocked,
+    });
 }).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
 
 // Tienda de skins (issue #115): catálogo con lo que ya tiene el jugador y su saldo.
@@ -497,6 +542,7 @@ app.MapPost("/shop/skins/unlock", async (UnlockSkinRequest request, ClaimsPrinci
 app.MapGet("/ranking", async (AppDbContext db) =>
 {
     var ranking = await db.GameResults
+    .Where(r => !r.IsCoop)
     .GroupBy(r => r.UserId)
     .Select(g => new
     {

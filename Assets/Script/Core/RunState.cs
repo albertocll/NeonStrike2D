@@ -10,6 +10,12 @@ public static class RunState
     public static bool Active { get; private set; }
     public static int Wave { get; set; }
     public static int Score { get; set; }
+
+    // Estadísticas de la partida para logros y estadísticas (issues #111/#112): enemigos
+    // eliminados por este jugador, coleccionables recogidos por él y tiempo jugado.
+    public static int EnemiesKilled { get; set; }
+    public static int CollectiblesCollected { get; set; }
+    public static float ElapsedSeconds { get; set; }
     public static int Health { get; private set; }
     public static readonly Dictionary<PowerUp.PowerUpType, float> PowerUpTimes = new Dictionary<PowerUp.PowerUpType, float>();
 
@@ -18,6 +24,9 @@ public static class RunState
         Active = false;
         Wave = 0;
         Score = 0;
+        EnemiesKilled = 0;
+        CollectiblesCollected = 0;
+        ElapsedSeconds = 0f;
         Health = 0;
         PowerUpTimes.Clear();
     }

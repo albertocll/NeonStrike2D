@@ -233,6 +233,28 @@ public static class LocalizedTexts
         { "gameOver.missing", ("te faltan {0} puntos para tu record", "{0} points to beat your best") },
         { "gameOver.diamonds", ("diamantes ganados {0}   total {1}", "diamonds earned {0}   total {1}") },
 
+        // Logros (issue #112): título, botón y aviso en Orbitronio; nombre y descripción en
+        // Roboto, con mayúsculas, ñ, tildes y cifras.
+        { "achievements.title", ("logros", "achievements") },
+        { "achievements.unlocked", ("logro desbloqueado", "achievement unlocked") },
+        { "achievements.loading", ("cargando logros", "loading achievements") },
+        { "achievements.error", ("logros no disponibles", "achievements offline") },
+        { "achievements.needLogin", ("inicia sesion para guardar tus logros", "log in to save your achievements") },
+        { "achievement.first-blood.name", ("Primera sangre", "First Blood") },
+        { "achievement.first-blood.desc", ("Elimina tu primer enemigo.", "Kill your first enemy.") },
+        { "achievement.survivor.name", ("Superviviente", "Survivor") },
+        { "achievement.survivor.desc", ("Alcanza la oleada 5.", "Reach wave 5.") },
+        { "achievement.veteran.name", ("Veterano", "Veteran") },
+        { "achievement.veteran.desc", ("Alcanza la oleada 10.", "Reach wave 10.") },
+        { "achievement.centurion.name", ("Centurión", "Centurion") },
+        { "achievement.centurion.desc", ("Elimina 100 enemigos en total.", "Kill 100 enemies in total.") },
+        { "achievement.collector.name", ("Coleccionista", "Collector") },
+        { "achievement.collector.desc", ("Recoge 50 coleccionables en total.", "Collect 50 collectibles in total.") },
+        { "achievement.companion.name", ("Compañero", "Companion") },
+        { "achievement.companion.desc", ("Completa una partida cooperativa.", "Finish a co-op match.") },
+        { "achievement.unstoppable.name", ("Imparable", "Unstoppable") },
+        { "achievement.unstoppable.desc", ("Alcanza 5000 puntos en una partida.", "Score 5000 points in one match.") },
+
         // Ranking
         { "ranking.title", ("ranking", "ranking") },
         { "ranking.loading", ("Cargando...", "Loading...") },
