@@ -45,6 +45,7 @@ public class DeleteAccountButton : MonoBehaviour
 
         var button = MenuUiFactory.CloneButton(back, options.accountRow, "DeleteAccountButton", KeyButton,
             OptionsMenu.AccountButtonSize, OptionsMenu.AccountFontSize, OpenDialog);
+        UiStyle.Apply(button, UiButtonVariant.Peligro);
         button.transform.SetAsLastSibling();
 
         BuildDialog(options.optionsWindow.transform, back);
@@ -104,6 +105,8 @@ public class DeleteAccountButton : MonoBehaviour
         var row = MenuUiFactory.CreateGroup(windowRect, "Buttons", new Vector2(TextSize.x, DialogButtonSize.y), true, 40f);
         cancelButton = MenuUiFactory.CloneButton(back, row, "CancelButton", KeyCancel, DialogButtonSize, OptionsMenu.AccountFontSize, CloseDialog);
         confirmButton = MenuUiFactory.CloneButton(back, row, "ConfirmDeleteButton", KeyConfirm, DialogButtonSize, OptionsMenu.AccountFontSize, OnConfirmClicked);
+        UiStyle.Apply(cancelButton, UiButtonVariant.Secundario);
+        UiStyle.Apply(confirmButton, UiButtonVariant.Peligro);
 
         dialog.SetActive(false);
     }

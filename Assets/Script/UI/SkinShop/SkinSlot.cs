@@ -62,6 +62,7 @@ public class SkinSlot : MonoBehaviour
         var rect = (RectTransform)button.transform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
         rect.anchoredPosition = new Vector2(0f, -92f);
+        UiStyle.Apply(button, UiButtonVariant.Principal);
         actionText = button.GetComponentInChildren<TMP_Text>(true);
         // El precio va dentro del texto: lo escribe Refresh y no la traducción automática.
         MenuUiFactory.RemoveKey(actionText);

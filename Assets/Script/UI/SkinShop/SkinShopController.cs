@@ -74,6 +74,7 @@ public class SkinShopController : MonoBehaviour
         close.name = "ButtonClose";
         close.onClick = new Button.ButtonClickedEvent();
         close.onClick.AddListener(Close);
+        UiStyle.Apply(close, UiButtonVariant.Cerrar);
     }
 
     // Texto que se escribe desde aquí, sin traducción automática: lleva cifras o cambia de mensaje.
