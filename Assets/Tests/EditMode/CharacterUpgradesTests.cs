@@ -146,4 +146,74 @@ public class CharacterUpgradesTests
         for (int i = 0; i < 20; i++) extra += accumulator.ExtraFor(1, 1.05f);
         Assert.AreEqual(1, extra);
     }
+
+    // Geometría del panel (#202): las 3 filas y el estado caben dentro de la ventana con margen
+    // claro y sin pisarse. Antes la 3ª fila salía por abajo (botón a -425 con ventana a -420) y
+    // el estado (-338) pisaba el nivel de esa fila (-337).
+    [Test]
+    public void PanelLayout_FitsInsideWindowWithMarginAndStatusClear()
+    {
+        const float margin = 20f;
+        float top = UpgradesController.WindowHeight / 2f;
+        float bottom = -top;
+        float left = -UpgradesController.WindowWidth / 2f;
+        float right = -left;
+
+        // Título y estado dentro, con margen.
+        Assert.GreaterOrEqual(UpgradesController.TitleY - UpgradesController.TitleHeight / 2f, bottom + margin);
+        Assert.LessOrEqual(UpgradesController.TitleY + UpgradesController.TitleHeight / 2f, top - margin);
+        Assert.GreaterOrEqual(UpgradesController.StatusY - UpgradesController.StatusHeight / 2f, bottom + margin);
+        Assert.LessOrEqual(UpgradesController.StatusWidth / 2f, right - margin);
+
+        // Columnas de los 4 personajes dentro y sin tocarse.
+        for (int i = 0; i < 4; i++)
+        {
+            float x = UpgradesController.ColumnX(i, 4);
+            Assert.GreaterOrEqual(x - UpgradesController.ColumnWidth / 2f, left + margin, $"columna {i}");
+            Assert.LessOrEqual(x + UpgradesController.ColumnWidth / 2f, right - margin, $"columna {i}");
+            Assert.GreaterOrEqual(x - UpgradesController.ButtonWidth / 2f, left + margin, $"botón columna {i}");
+            Assert.LessOrEqual(x + UpgradesController.ButtonWidth / 2f, right - margin, $"botón columna {i}");
+            if (i > 0)
+                Assert.Greater(x - UpgradesController.ColumnWidth / 2f,
+                    UpgradesController.ColumnX(i - 1, 4) + UpgradesController.ColumnWidth / 2f);
+        }
+
+        float columnY = UpgradesController.ColumnY;
+        Assert.GreaterOrEqual(columnY - UpgradesController.ColumnHeight / 2f, bottom + margin);
+        Assert.LessOrEqual(columnY + UpgradesController.ColumnHeight / 2f, top - margin);
+
+        // Nombre y nave por encima de la primera fila, sin pisar el título ni entre sí.
+        float titleBottom = UpgradesController.TitleY - UpgradesController.TitleHeight / 2f;
+        float nameTop = columnY + UpgradesController.NameY + UpgradesController.NameHeight / 2f;
+        float nameBottom = columnY + UpgradesController.NameY - UpgradesController.NameHeight / 2f;
+        float shipTop = columnY + UpgradesController.ShipY + UpgradesController.ShipHeight / 2f;
+        float shipBottom = columnY + UpgradesController.ShipY - UpgradesController.ShipHeight / 2f;
+        Assert.Greater(titleBottom, nameTop);
+        Assert.Greater(nameBottom, shipTop);
+
+        float previousButtonBottom = shipBottom;
+        for (int j = 0; j < 3; j++)
+        {
+            float y = columnY + UpgradesController.RowY(j);
+            float statTop = y + UpgradesController.StatHeight / 2f;
+            float statBottom = y - UpgradesController.StatHeight / 2f;
+            float levelTop = y + UpgradesController.LevelOffsetY + UpgradesController.LevelHeight / 2f;
+            float levelBottom = y + UpgradesController.LevelOffsetY - UpgradesController.LevelHeight / 2f;
+            float buttonTop = y + UpgradesController.ButtonOffsetY + UpgradesController.ButtonHeight / 2f;
+            float buttonBottom = y + UpgradesController.ButtonOffsetY - UpgradesController.ButtonHeight / 2f;
+
+            Assert.Greater(previousButtonBottom, statTop, $"fila {j} pisa lo de arriba");
+            Assert.Greater(statBottom, levelTop, $"fila {j}: stat pisa nivel");
+            Assert.Greater(levelBottom, buttonTop, $"fila {j}: nivel pisa botón");
+            Assert.GreaterOrEqual(buttonBottom, bottom + margin, $"fila {j} se sale por abajo");
+            previousButtonBottom = buttonBottom;
+        }
+
+        // El estado queda por debajo de la última fila, separado de su botón y de su nivel.
+        float statusTop = UpgradesController.StatusY + UpgradesController.StatusHeight / 2f;
+        float lastLevelBottom = columnY + UpgradesController.RowY(2) + UpgradesController.LevelOffsetY
+            - UpgradesController.LevelHeight / 2f;
+        Assert.Greater(previousButtonBottom - statusTop, 16f, "estado pegado al botón de la 3ª fila");
+        Assert.Greater(lastLevelBottom, statusTop, "estado pisa el nivel de la 3ª fila");
+    }
 }
