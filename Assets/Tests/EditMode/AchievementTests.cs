@@ -6,7 +6,11 @@ using UnityEngine;
 public class AchievementTests
 {
     [TearDown]
-    public void TearDown() => RunState.Clear();
+    public void TearDown()
+    {
+        RunState.Clear();
+        AchievementManager.Clear();
+    }
 
     [Test]
     public void Catalog_HasTheSevenAchievementsWithTheirTargets()
@@ -108,6 +112,37 @@ public class AchievementTests
         var match = JsonUtility.FromJson<MatchResultResponse>(
             "{\"success\":true,\"diamondsEarned\":3,\"diamonds\":40,\"newlyUnlocked\":[\"first-blood\"]}");
         Assert.AreEqual(new[] { "first-blood" }, match.newlyUnlocked);
+    }
+
+    [Test]
+    public void Cache_SeLimpiaAlCambiarDeCuenta()
+    {
+        var response = new AchievementsResponse
+        {
+            achievements = new[]
+            {
+                new AchievementStateDto { id = "survivor", progress = 5, target = 5, unlocked = true },
+            },
+        };
+        AchievementManager.Use(response, userId: 7);
+        Assert.IsTrue(AchievementManager.IsLoaded);
+        Assert.IsTrue(AchievementManager.IsUnlocked("survivor"));
+
+        // La misma cuenta (p. ej. al cambiar el nombre) conserva la caché.
+        AchievementManager.OnSessionChanged(7);
+        Assert.IsTrue(AchievementManager.IsUnlocked("survivor"));
+
+        // Otra cuenta: nada de la anterior, ni siquiera mientras cargan los suyos.
+        AchievementManager.OnSessionChanged(8);
+        Assert.IsFalse(AchievementManager.IsLoaded);
+        Assert.IsFalse(AchievementManager.IsUnlocked("survivor"));
+        Assert.AreEqual("0 / 5",
+            AchievementManager.ProgressText(AchievementManager.Find("survivor")));
+
+        // Cerrar sesión también la limpia.
+        AchievementManager.Use(response, userId: 8);
+        AchievementManager.OnSessionChanged(0);
+        Assert.IsFalse(AchievementManager.IsUnlocked("survivor"));
     }
 
     [Test]

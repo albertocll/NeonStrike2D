@@ -131,7 +131,7 @@ public class AchievementTests : IClassFixture<ApiFactory>
     }
 
     [Theory]
-    [InlineData(1, 100, 0, 60)]     // enemigos imposibles en la oleada 1
+    [InlineData(1, 1000, 0, 60)]    // enemigos imposibles en la oleada 1 ni invocando
     [InlineData(1, 0, 50, 0)]       // coleccionables sin tiempo para que salgan
     [InlineData(5, -1, 0, 60)]      // negativos
     [InlineData(5, 0, 0, 43201)]    // más de 12 h
@@ -148,6 +148,24 @@ public class AchievementTests : IClassFixture<ApiFactory>
         var achievements = await AchievementsAsync(client);
         Assert.DoesNotContain(achievements.GetProperty("achievements").EnumerateArray(),
             a => a.GetProperty("unlocked").GetBoolean());
+    }
+
+    [Fact]
+    public async Task PartidaLargaConInvocadores_SeAcepta()
+    {
+        // Caso borde legítimo: pelea de 1 h hasta la oleada 40. Hivemind invoca 5 cada 3,5 s
+        // (unos 5140 en esa hora), más los enemigos de las oleadas anteriores y los Herald.
+        // Con el tope solo por oleada (2144) se rechazaba la partida entera y se perdían los
+        // diamantes y el ranking; el término por duración lo deja pasar sin abrir la mano a
+        // cifras imposibles para ese tiempo.
+        Assert.True(MatchResultRules.AreStatsValid(40, 6000, 100, 3600));
+        Assert.False(MatchResultRules.AreStatsValid(40, 20000, 100, 3600));
+
+        var (client, _) = await PlayerAsync();
+        var (status, saved) = await SaveMatchAsync(client, bestWave: 40, score: 20000,
+            enemiesKilled: 6000, collectiblesCollected: 100, durationSeconds: 3600);
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("centurion", NewlyUnlocked(saved));
     }
 
     [Fact]

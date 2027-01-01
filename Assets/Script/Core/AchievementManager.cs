@@ -60,6 +60,11 @@ public static class AchievementManager
 
     private static readonly Dictionary<string, AchievementStateDto> States = new Dictionary<string, AchievementStateDto>();
 
+    // Cuenta dueña de lo guardado en States (0 = ninguna). Al cambiar de sesión se descarta:
+    // sin esto, la segunda cuenta veía los logros de la primera mientras cargaban los suyos
+    // (o para siempre si la carga fallaba).
+    private static int ownerUserId;
+
     public static event Action Changed;
     public static bool IsLoaded { get; private set; }
 
@@ -88,20 +93,42 @@ public static class AchievementManager
     // Trae el estado del servidor. false si no hay sesión o falla la red.
     public static async Task<bool> LoadAsync()
     {
-        if (ApiManager.Instance == null) return false;
+        if (ApiManager.Instance == null || NetworkManager.Instance == null) return false;
+        int userId = NetworkManager.Instance.UserId;
+        if (userId <= 0) return false;
+
         var response = await ApiManager.Instance.GetAchievementsAsync();
         if (response == null) return false;
+        // Si la sesión cambió mientras cargaba, la respuesta es de la cuenta anterior.
+        if (NetworkManager.Instance == null || NetworkManager.Instance.UserId != userId) return false;
 
-        Use(response);
+        Use(response, userId);
         return true;
     }
 
-    public static void Use(AchievementsResponse response)
+    public static void Use(AchievementsResponse response, int userId)
     {
         States.Clear();
+        ownerUserId = userId;
         foreach (var state in response?.achievements ?? Array.Empty<AchievementStateDto>())
             if (state != null && !string.IsNullOrEmpty(state.id)) States[state.id] = state;
         IsLoaded = true;
+        Changed?.Invoke();
+    }
+
+    // Lo llama NetworkManager en cada cambio de sesión (entrar, invitado, cerrar sesión,
+    // borrar la cuenta). La misma cuenta conserva la caché (p. ej. al cambiar el nombre).
+    public static void OnSessionChanged(int userId)
+    {
+        if (ownerUserId != userId) Clear();
+    }
+
+    public static void Clear()
+    {
+        if (States.Count == 0 && !IsLoaded && ownerUserId == 0) return;
+        States.Clear();
+        ownerUserId = 0;
+        IsLoaded = false;
         Changed?.Invoke();
     }
 
@@ -109,6 +136,15 @@ public static class AchievementManager
     public static void OnNewlyUnlocked(string[] achievementIds)
     {
         if (achievementIds == null) return;
+
+        // El desbloqueo es de la sesión actual: si la caché era de otra cuenta, fuera.
+        int userId = NetworkManager.Instance != null ? NetworkManager.Instance.UserId : ownerUserId;
+        if (userId != ownerUserId)
+        {
+            States.Clear();
+            IsLoaded = false;
+            ownerUserId = userId;
+        }
 
         foreach (string id in achievementIds)
         {
@@ -130,6 +166,7 @@ public static class AchievementManager
     private static void ResetStatics()
     {
         States.Clear();
+        ownerUserId = 0;
         IsLoaded = false;
         Changed = null;
     }

@@ -51,6 +51,7 @@ public class NetworkManager : MonoBehaviour
         Username = username;
         Token = token;
         IsGuest = false;
+        AchievementManager.OnSessionChanged(userId);
     }
 
     public void SetGuestData()
@@ -59,6 +60,7 @@ public class NetworkManager : MonoBehaviour
         Username = "Invitado_" + UnityEngine.Random.Range(1000, 9999);
         Token = null;
         IsGuest = true;
+        AchievementManager.OnSessionChanged(-1);
     }
 
     // Cierre de sesión (issue #230): olvida al usuario y cierra el WebSocket para que los amigos lo vean desconectado.
@@ -68,6 +70,7 @@ public class NetworkManager : MonoBehaviour
         Username = null;
         Token = null;
         IsGuest = false;
+        AchievementManager.OnSessionChanged(0);
         await DisconnectAsync();
     }
 
@@ -301,6 +304,7 @@ public class NetworkManager : MonoBehaviour
         Username = null;
         Token = null;
         IsGuest = false;
+        AchievementManager.OnSessionChanged(0);
     }
 
     private void OnDestroy()

@@ -41,19 +41,25 @@ public static class MatchResultRules
 
     // Estadísticas de la partida (issues #111/#112), con los mismos datos del juego:
     // - Enemigos: los que salen hasta esa oleada, el doble por los invocados (Herald y jefes),
-    //   más 100 por jefe por lo que invoca durante el combate.
+    //   más 100 por jefe por lo que invoca durante el combate, más un término por duración:
+    //   los invocadores no paran mientras dure la pelea (Herald 1 cada 5 s, Hivemind 5 cada
+    //   3,5 s, Nexus 5 cada 4 s en su fase), así que una partida larga legítima mata muchos
+    //   más de los que salen por oleada. 2 por segundo va holgado sobre el ritmo máximo
+    //   sostenido (Hivemind, ~1,43/s) y evita rechazar la partida entera, con sus diamantes
+    //   y su ranking, por un estadístico que solo alimenta los logros.
     // - Coleccionables: sale uno cada 4,5 s como mucho, con 5 ya en pantalla y lo que suelta
     //   cada jefe; el tope va con la duración, no con la oleada, porque una oleada puede durar.
     // - Duración: como mucho 12 h.
     public const int MaxDurationSeconds = 12 * 60 * 60;
 
-    public static long MaxEnemiesFor(int wave)
+    public static long MaxEnemiesFor(int wave, int durationSeconds)
     {
         int waves = Math.Max(wave, 1);
         long total = 0;
         for (int w = 1; w <= waves; w++)
             total += Math.Min(w + 2, MaxEnemiesPerWave);
-        return total * Margin + 100L * Math.Min(waves / 10, BossCount);
+        return total * Margin + 100L * Math.Min(waves / 10, BossCount)
+            + 2L * Math.Max(durationSeconds, 0);
     }
 
     public static long MaxCollectiblesFor(int wave, int durationSeconds) =>
@@ -61,6 +67,6 @@ public static class MatchResultRules
 
     public static bool AreStatsValid(int bestWave, int enemiesKilled, int collectiblesCollected, int durationSeconds) =>
         durationSeconds >= 0 && durationSeconds <= MaxDurationSeconds &&
-        enemiesKilled >= 0 && enemiesKilled <= MaxEnemiesFor(bestWave) &&
+        enemiesKilled >= 0 && enemiesKilled <= MaxEnemiesFor(bestWave, durationSeconds) &&
         collectiblesCollected >= 0 && collectiblesCollected <= MaxCollectiblesFor(bestWave, durationSeconds);
 }
