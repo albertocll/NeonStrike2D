@@ -27,12 +27,30 @@ public class ApiManager : MonoBehaviour
         DontDestroyOnLoad(gameObject);
     }
 
-    // LOGIN
-    public async Task<LoginResponse> LoginAsync(string email, string password)
+    // LOGIN. Si la cuenta tiene 2FA (issue #200), la respuesta trae requiresTwoFactor y no trae
+    // token: hay que verificar el código del correo con VerifyTwoFactorAsync.
+    public async Task<LoginResponse> LoginAsync(string email, string password, string language = null)
     {
-        var body = JsonUtility.ToJson(new LoginRequest { email = email, password = password });
+        var body = JsonUtility.ToJson(new LoginRequest { email = email, password = password, language = language });
         var result = await PostAsync("/login", body);
-        return JsonUtility.FromJson<LoginResponse>(result);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<LoginResponse>(result);
+    }
+
+    // VERIFICACIÓN 2FA (issue #200): correo + código de 6 dígitos -> token, como un login normal.
+    public async Task<LoginResponse> VerifyTwoFactorAsync(string email, string code)
+    {
+        var body = JsonUtility.ToJson(new VerifyTwoFactorRequest { email = email, code = code });
+        var result = await PostAsync("/auth/login/verify-2fa", body);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<LoginResponse>(result);
+    }
+
+    // ACTIVAR/DESACTIVAR 2FA (issue #200) desde ajustes, confirmando la contraseña.
+    public async Task<TwoFactorResponse> SetTwoFactorAsync(bool enabled, string password)
+    {
+        if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token)) return null;
+        var body = JsonUtility.ToJson(new SetTwoFactorRequest { enabled = enabled, password = password });
+        var result = await SendAsync("PUT", "/me/two-factor", body, NetworkManager.Instance.Token);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<TwoFactorResponse>(result);
     }
 
     // LOGIN CON GOOGLE (issue #75): el servidor verifica el id_token y devuelve el mismo token que /login.
@@ -227,15 +245,18 @@ public class ApiManager : MonoBehaviour
 }
 
 // DTOs
-[Serializable] public class LoginRequest { public string email; public string password; }
-[Serializable] public class LoginResponse { public bool success; public string message; public string code; public int userId; public string username; public string email; public string token; public bool isNewAccount; }
+[Serializable] public class LoginRequest { public string email; public string password; public string language; }
+[Serializable] public class LoginResponse { public bool success; public string message; public string code; public int userId; public string username; public string email; public string token; public bool isNewAccount; public bool requiresTwoFactor; public bool twoFactorEnabled; }
 [Serializable] public class GoogleLoginRequest { public string idToken; }
 [Serializable] public class ChangeUsernameRequest { public string username; }
 // /me devuelve userId como texto porque sale directamente del claim del JWT.
-[Serializable] public class MeResponse { public string userId; public string username; public string email; }
+[Serializable] public class MeResponse { public string userId; public string username; public string email; public bool twoFactorEnabled; }
 [Serializable] public class RegisterRequest { public string username; public string email; public string password; }
 [Serializable] public class RegisterResponse { public bool success; public string message; public string code; }
 [Serializable] public class ForgotPasswordRequest { public string email; public string language; }
+[Serializable] public class VerifyTwoFactorRequest { public string email; public string code; }
+[Serializable] public class SetTwoFactorRequest { public bool enabled; public string password; }
+[Serializable] public class TwoFactorResponse { public bool success; public string message; public string code; public bool twoFactorEnabled; }
 [Serializable] public class ResetPasswordRequest { public string email; public string code; public string newPassword; }
 [Serializable] public class RankingEntry { public int userId; public string username; public int bestWave; public int score; }
 [Serializable] public class RankingList { public RankingEntry[] items; }

@@ -40,6 +40,7 @@ public class LoginUI : MonoBehaviour
 
     private Button buttonGoogle;
     private ChooseUsernamePanel chooseUsername;
+    private TwoFactorUI twoFactor;
 
     private static readonly Vector2 GoogleButtonPosition = new Vector2(0f, -236f);
     private static readonly Vector2 GoogleButtonSize = new Vector2(270f, 60f);
@@ -78,6 +79,7 @@ public class LoginUI : MonoBehaviour
         }
 
         BuildPasswordRecovery();
+        BuildTwoFactor();
         BuildGoogle();
     }
 
@@ -181,6 +183,14 @@ public class LoginUI : MonoBehaviour
         recovery.Build(menuManager, loginPanel, registerPanel, inputEmail, textFeedbackLogin, linkTemplate);
     }
 
+    // Panel del código 2FA (issue #200), copia del de registro como los de recuperación.
+    private void BuildTwoFactor()
+    {
+        twoFactor = gameObject.AddComponent<TwoFactorUI>();
+        twoFactor.Build(menuManager, inputEmailReg.transform.parent.gameObject,
+            response => FinishLoginAsync(response, response.email));
+    }
+
     // Borra la contraseña que hubieran dejado guardada versiones anteriores del juego.
     public static void DeleteLegacyPassword()
     {
@@ -276,18 +286,17 @@ public class LoginUI : MonoBehaviour
 
         try
         {
-            var response = await ApiManager.Instance.LoginAsync(email, password);
+            var response = await ApiManager.Instance.LoginAsync(email, password, PasswordRecoveryUI.LanguageCode());
 
-            if (response != null && response.success)
+            // 2FA activado (issue #200): aún no hay token, falta el código enviado al correo.
+            if (response != null && response.requiresTwoFactor)
             {
-                SaveRememberedSession(email, response.token);
-                NetworkManager.Instance.SetUserData(response.userId, response.username, response.token);
-                GameData.Username = response.username;
-                await NetworkManager.Instance.ConnectAsync();
-                textFeedbackLogin.text = LanguageManager.Format("msg.welcome", response.username);
-                await Task.Delay(1000);
-                menuManager.CerrarPaneles();
-                SceneLoader.Load("CharacterSelect");
+                textFeedbackLogin.text = "";
+                twoFactor.Show(response.email);
+            }
+            else if (response != null && response.success)
+            {
+                await FinishLoginAsync(response, email);
             }
             else
             {
@@ -308,6 +317,19 @@ public class LoginUI : MonoBehaviour
             if (this != null && buttonLogin != null)
                 buttonLogin.interactable = true;
         }
+    }
+
+    // Cierre del login con token, igual tras la contraseña y tras el código 2FA (issue #200).
+    private async Task FinishLoginAsync(LoginResponse response, string email)
+    {
+        SaveRememberedSession(email, response.token);
+        NetworkManager.Instance.SetUserData(response.userId, response.username, response.token);
+        GameData.Username = response.username;
+        await NetworkManager.Instance.ConnectAsync();
+        textFeedbackLogin.text = LanguageManager.Format("msg.welcome", response.username);
+        await Task.Delay(1000);
+        menuManager.CerrarPaneles();
+        SceneLoader.Load("CharacterSelect");
     }
 
     // Recuerda el email y el token de sesión; la contraseña nunca se guarda.
