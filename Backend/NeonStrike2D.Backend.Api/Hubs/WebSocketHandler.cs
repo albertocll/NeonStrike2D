@@ -336,14 +336,41 @@ public static class WebSocketHandler
         await TryGameStart(roomId);
     }
 
+    // Invitaciones de la sala que aún no se han aceptado.
+    private static int PendingInviteCount(string roomId)
+    {
+        if (!Invites.TryGetValue(roomId, out var invite)) return 0;
+        lock (invite) return invite.InviteeConnections.Count;
+    }
+
+    // Cancela las invitaciones pendientes de la sala y avisa a cada invitado.
+    private static async Task CancelPendingInvitesAsync(string roomId)
+    {
+        if (!Invites.TryGetValue(roomId, out var invite)) return;
+        List<string> pending;
+        lock (invite)
+        {
+            pending = invite.InviteeConnections.ToList();
+            invite.InviteeConnections.Clear();
+            invite.InviteeNames.Clear();
+        }
+        foreach (var id in pending)
+            await Send(id, new { type = "InviteCancelled", roomId, fromUsername = invite.InviterName });
+    }
+
     // GameStart cuando TODOS los de la sala están listos. Con 3-4 hace falta además que el
-    // anfitrión haya iniciado la sala (StartLobby); con 2 vale el flujo de siempre, sin lobby.
+    // anfitrión haya iniciado la sala (StartLobby); con 2 vale el flujo de siempre, sin lobby,
+    // salvo que queden invitaciones pendientes: si el anfitrión está reuniendo a un tercero,
+    // los dos primeros no pueden arrancar solos desplegando pronto, ni tampoco si un invitado
+    // se va y quedan 2 listos con pendientes. En ese caso manda el StartLobby del anfitrión,
+    // que cancela los pendientes y arranca con los que estén dentro.
     private static async Task TryGameStart(string roomId)
     {
         if (StartedRooms.ContainsKey(roomId)) return;
         var names = MemberNameList(roomId);
         if (names.Count < 2) return;
-        if (names.Count > 2 && !LobbyStartedRooms.ContainsKey(roomId)) return;
+        if (!LobbyStartedRooms.ContainsKey(roomId)
+            && (names.Count > 2 || PendingInviteCount(roomId) > 0)) return;
         if (!RoomReady.TryGetValue(roomId, out var ready)) return;
 
         List<object> players;
@@ -353,6 +380,10 @@ public static class WebSocketHandler
             players = names.Select(name => (object)new { username = name, character = ready[name] }).ToList();
         }
         if (!StartedRooms.TryAdd(roomId, 0)) return;
+
+        // Al arrancar no queda ninguna invitación viva: los pendientes se cancelan aquí
+        // aunque el inicio no haya venido de StartLobby.
+        await CancelPendingInvitesAsync(roomId);
 
         // user1/char1/user2/char2 se quedan para el cliente de 2 jugadores; players lleva la
         // lista completa en orden de entrada.
@@ -454,15 +485,7 @@ public static class WebSocketHandler
         if (MemberNameList(roomId).Count < 2) return;
         if (!LobbyStartedRooms.TryAdd(roomId, 0)) return;
 
-        List<string> pending;
-        lock (invite)
-        {
-            pending = invite.InviteeConnections.ToList();
-            invite.InviteeConnections.Clear();
-            invite.InviteeNames.Clear();
-        }
-        foreach (var id in pending)
-            await Send(id, new { type = "InviteCancelled", roomId, fromUsername = invite.InviterName });
+        await CancelPendingInvitesAsync(roomId);
 
         await SendToRoom(roomId, new { type = "LobbyStarted", roomId, players = MemberNameList(roomId) });
         await TryGameStart(roomId);
@@ -516,17 +539,9 @@ public static class WebSocketHandler
         bool isHost = Invites.TryGetValue(roomId, out var invite) && invite.InviterConnection == connectionId;
         if (isHost && !StartedRooms.ContainsKey(roomId))
         {
-            List<string> pending;
-            lock (invite!)
-            {
-                pending = invite.InviteeConnections.ToList();
-                invite.InviteeConnections.Clear();
-                invite.InviteeNames.Clear();
-            }
-            foreach (var id in pending)
-                await Send(id, new { type = "InviteCancelled", roomId, fromUsername = invite.InviterName });
+            await CancelPendingInvitesAsync(roomId);
             foreach (var id in remaining)
-                await Send(id, new { type = "RoomCancelled", roomId, fromUsername = invite.InviterName });
+                await Send(id, new { type = "RoomCancelled", roomId, fromUsername = invite!.InviterName });
             CleanupRoom(roomId);
             return;
         }

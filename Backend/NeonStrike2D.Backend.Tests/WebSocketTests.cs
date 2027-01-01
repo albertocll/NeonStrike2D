@@ -386,6 +386,68 @@ public class CoopRoomTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task ReunirTres_DesplegandoPronto_NoArrancaHastaIniciarYPendienteCanceladoAlIniciarConDos()
+    {
+        await using var host = await ConnectAsync("Host78h");
+        await using var guest1 = await ConnectAsync("Guest78h1");
+        await using var guest2 = await ConnectAsync("Guest78h2");
+        var roomId = await CreateRoomAsync(host, "Host78h", guest1, "Guest78h1");
+
+        // El anfitrión está reuniendo a un tercero: la invitación queda pendiente.
+        await host.SendAsync("SendInvite", "Host78h", "Guest78h2", roomId);
+        await guest2.ReceiveTypeAsync("InviteReceived");
+        await host.ReceiveTypeAsync("InviteWaiting");
+
+        // Los dos de dentro despliegan pronto (ready antes de que acepte el tercero):
+        // con un pendiente no hay auto-inicio a 2, hace falta el StartLobby del anfitrión.
+        await host.SendAsync("PlayerReady", roomId, "Host78h", "Violet");
+        await guest1.SendAsync("PlayerReady", roomId, "Guest78h1", "Cyrus");
+        await AssertNoGameStartAsync(host, roomId, guest1);
+
+        await host.SendAsync("StartLobby", roomId);
+        var cancelled = await guest2.ReceiveTypeAsync("InviteCancelled");
+        Assert.Equal(roomId, cancelled.GetProperty("roomId").GetString());
+        await host.ReceiveTypeAsync("LobbyStarted");
+        await guest1.ReceiveTypeAsync("LobbyStarted");
+        AssertPlayers(await host.ReceiveTypeAsync("GameStart"), "Host78h", "Guest78h1");
+        await guest1.ReceiveTypeAsync("GameStart");
+    }
+
+    [Fact]
+    public async Task InvitadoSale_QuedanDosListosConPendiente_NoArrancaHastaIniciar()
+    {
+        await using var host = await ConnectAsync("Host78i");
+        await using var guest1 = await ConnectAsync("Guest78i1");
+        await using var guest2 = await ConnectAsync("Guest78i2");
+        await using var guest3 = await ConnectAsync("Guest78i3");
+        var roomId = await CreateRoomAsync(host, "Host78i", guest1, "Guest78i1");
+        await InviteMoreAsync(host, "Host78i", guest2, "Guest78i2", roomId, host, guest1);
+
+        await host.SendAsync("SendInvite", "Host78i", "Guest78i3", roomId);
+        await guest3.ReceiveTypeAsync("InviteReceived");
+        await host.ReceiveTypeAsync("InviteWaiting");
+
+        await host.SendAsync("PlayerReady", roomId, "Host78i", "Violet");
+        await guest1.SendAsync("PlayerReady", roomId, "Guest78i1", "Cyrus");
+        await guest2.SendAsync("PlayerReady", roomId, "Guest78i2", "Nyx");
+
+        // Se va un invitado y quedan 2 listos, pero con un pendiente tampoco se
+        // auto-inicia al salir: sigue haciendo falta el StartLobby del anfitrión.
+        await guest2.SendAsync("LeaveRoom", roomId);
+        await host.ReceiveTypeAsync("PlayerLeft");
+        await guest1.ReceiveTypeAsync("PlayerLeft");
+        await AssertNoGameStartAsync(host, roomId, guest1);
+
+        await host.SendAsync("StartLobby", roomId);
+        var cancelled = await guest3.ReceiveTypeAsync("InviteCancelled");
+        Assert.Equal(roomId, cancelled.GetProperty("roomId").GetString());
+        await host.ReceiveTypeAsync("LobbyStarted");
+        await guest1.ReceiveTypeAsync("LobbyStarted");
+        AssertPlayers(await host.ReceiveTypeAsync("GameStart"), "Host78i", "Guest78i1");
+        await guest1.ReceiveTypeAsync("GameStart");
+    }
+
+    [Fact]
     public async Task AnfitrionSale_CancelaPendientesYAvisaAAceptados()
     {
         await using var host = await ConnectAsync("Host78f");

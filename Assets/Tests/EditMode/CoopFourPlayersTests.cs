@@ -74,6 +74,48 @@ public class CoopFourPlayersTests
     }
 
     [Test]
+    public void FormatoLegado_DosJugadores_DanoYMuerteSinNombre()
+    {
+        // Con 2, el cliente anterior a #78 solo entiende "cantidad" y "id+g".
+        Assert.AreEqual("7", CoopEnemySync.FormatPlayerDamage(7, "Beto", 2));
+        Assert.AreEqual("12g", CoopEnemySync.FormatDeath(12, true, "Beto", 2));
+        Assert.AreEqual("12", CoopEnemySync.FormatDeath(12, false, "Beto", 2));
+
+        // El formato con nombre solo sale con 3-4 jugadores.
+        Assert.AreEqual("7,Beto", CoopEnemySync.FormatPlayerDamage(7, "Beto", 3));
+        Assert.AreEqual("7,Beto", CoopEnemySync.FormatPlayerDamage(7, "Beto", 4));
+        Assert.AreEqual("12gBeto", CoopEnemySync.FormatDeath(12, true, "Beto", 3));
+        Assert.AreEqual("12gBeto", CoopEnemySync.FormatDeath(12, true, "Beto", 4));
+        Assert.AreEqual("12", CoopEnemySync.FormatDeath(12, false, "Beto", 4));
+        Assert.AreEqual("7", CoopEnemySync.FormatPlayerDamage(7, "", 3));
+        Assert.AreEqual("12g", CoopEnemySync.FormatDeath(12, true, "", 3));
+    }
+
+    [Test]
+    public void SetLegacyCoopPlayers_GameStartSinPlayers_PlayerCountDos()
+    {
+        // Servidor anterior a #78: GameStart sin players, solo user1/user2. Sin fijar
+        // PlayerCount = 2, EveryoneDown nunca se cumpliría al caer los dos.
+        GameData.IsHost = true;
+        GameData.SetLegacyCoopPlayers("Ana", "Violet", "Beto", "Cyrus", "Ana");
+        Assert.AreEqual(2, GameData.PlayerCount);
+        Assert.AreEqual(0, GameData.LocalSlot);
+        Assert.AreEqual(1, GameData.RemotePlayers.Count);
+        Assert.AreEqual("Beto", GameData.RemoteUsername);
+        Assert.AreEqual("Cyrus", GameData.RemoteCharacter);
+        Assert.AreEqual(1, GameData.RemotePlayers[0].Slot);
+
+        GameData.IsHost = false;
+        GameData.SetLegacyCoopPlayers("Ana", "Violet", "Beto", "Cyrus", "Beto");
+        Assert.AreEqual(2, GameData.PlayerCount);
+        Assert.AreEqual(1, GameData.LocalSlot);
+        Assert.AreEqual(1, GameData.RemotePlayers.Count);
+        Assert.AreEqual("Ana", GameData.RemoteUsername);
+        Assert.AreEqual("Violet", GameData.RemoteCharacter);
+        Assert.AreEqual(0, GameData.RemotePlayers[0].Slot);
+    }
+
+    [Test]
     public void RemoveRemotePlayer_DescuentaDelTotal()
     {
         GameData.SetCoopPlayers(Players("Ana", "Beto", "Cora"), "Ana");

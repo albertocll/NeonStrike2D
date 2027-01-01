@@ -76,6 +76,22 @@ public static class GameData
         }
     }
 
+    // GameStart de un servidor anterior a #78: sin lista players, solo user1/user2.
+    // PlayerCount tiene que quedar en 2; si se queda en 1, EveryoneDown nunca se cumple
+    // y la partida no termina cuando caen los dos.
+    public static void SetLegacyCoopPlayers(string user1, string char1, string user2, string char2,
+        string localUsername)
+    {
+        SetCoopPlayers(new List<RemotePlayerInfo>
+        {
+            new RemotePlayerInfo(user1, char1, 0),
+            new RemotePlayerInfo(user2, char2, 1)
+        }, localUsername);
+        PlayerCount = 2;
+        pendingRemoteUsername = RemotePlayers.Count > 0 ? RemotePlayers[0].Username : "";
+        pendingRemoteCharacter = RemotePlayers.Count > 0 ? RemotePlayers[0].Character : "";
+    }
+
     // Un jugador se ha ido de la partida: deja de contar para muerte/revive y escalado.
     public static void RemoveRemotePlayer(string username)
     {

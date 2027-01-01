@@ -160,11 +160,9 @@ public class NetworkManager : MonoBehaviour
                     }
                     else
                     {
-                        // Servidor anterior a #78: solo vienen los dos jugadores.
-                        string remoteUser = gs.user1 == Username ? gs.user2 : gs.user1;
-                        string remoteChar = gs.user1 == Username ? gs.char2 : gs.char1;
-                        GameData.RemoteUsername = remoteUser;
-                        GameData.RemoteCharacter = remoteChar;
+                        // Servidor anterior a #78: solo vienen los dos jugadores, sin lista
+                        // players. Hay que fijar PlayerCount = 2 igual que con la lista.
+                        GameData.SetLegacyCoopPlayers(gs.user1, gs.char1, gs.user2, gs.char2, Username);
                     }
                     OnGameStart?.Invoke();
                     break;

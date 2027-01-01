@@ -113,20 +113,13 @@ public class CoopEnemySync : MonoBehaviour
         }
         if (deadIds.Count == 0) return;
 
-        // id, con una g detras si lo ha matado un invitado y su nombre pegado (para que sume
-        // él los puntos y no los demás invitados, #78).
         sb.Clear();
         foreach (int id in deadIds)
         {
             if (sb.Length > 0) sb.Append(',');
-            sb.Append(id);
             NetEnemy dead = enemies[id];
-            if (dead != null && dead.KilledByGuest)
-            {
-                sb.Append('g');
-                if (!string.IsNullOrEmpty(dead.KilledByGuestUsername))
-                    sb.Append(dead.KilledByGuestUsername);
-            }
+            sb.Append(FormatDeath(id, dead != null && dead.KilledByGuest,
+                dead != null ? dead.KilledByGuestUsername : "", GameData.PlayerCount));
             enemies.Remove(id);
         }
         Send(KindDeaths, sb.ToString());
@@ -166,13 +159,30 @@ public class CoopEnemySync : MonoBehaviour
             NetEnemy.F(target.x), NetEnemy.F(target.y)));
     }
 
-    // Daño a la copia de un invitado concreto: solo él lo aplica a su vida real (#78).
+    // Muerte de un enemigo: "id", "id+g" si lo ha matado el invitado (para que sume él los
+    // puntos) o "id+g+nombre" con 3-4, para que sume solo el invitado que lo mató (#78).
+    // Con 2 va el formato de siempre, sin nombre: el cliente anterior a #78 solo entiende
+    // "id+g" y con el nombre pegado no reconocería la muerte como suya.
+    public static string FormatDeath(int id, bool killedByGuest, string killerUsername, int playerCount)
+    {
+        if (!killedByGuest) return id.ToString(Inv);
+        return playerCount > 2 && !string.IsNullOrEmpty(killerUsername)
+            ? id.ToString(Inv) + "g" + killerUsername
+            : id.ToString(Inv) + "g";
+    }
+
+    // Daño a la copia de un invitado: "cantidad" con 2 (el formato de siempre, que es el
+    // único que entiende el cliente anterior a #78) y "cantidad,nombre" con 3-4, para que
+    // solo lo aplique a su vida real el invitado al que va dirigido (#78).
+    public static string FormatPlayerDamage(int amount, string targetUsername, int playerCount) =>
+        playerCount > 2 && !string.IsNullOrEmpty(targetUsername)
+            ? amount.ToString(Inv) + "," + targetUsername
+            : amount.ToString(Inv);
+
     public void SendPlayerDamage(int amount, string targetUsername = "")
     {
         if (!GameData.IsHost) return;
-        Send(KindPlayerDamage, string.IsNullOrEmpty(targetUsername)
-            ? amount.ToString(Inv)
-            : amount.ToString(Inv) + "," + targetUsername);
+        Send(KindPlayerDamage, FormatPlayerDamage(amount, targetUsername, GameData.PlayerCount));
     }
 
     // ── Invitado: envio ──────────────────────────────────────────────────────
