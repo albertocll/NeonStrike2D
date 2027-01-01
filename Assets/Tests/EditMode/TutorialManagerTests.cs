@@ -110,6 +110,29 @@ public class TutorialManagerTests
     }
 
     [Test]
+    public void Muerte_ParaElTutorialSinMarcarloCompletado()
+    {
+        // Vivo y sin Game Over: el tutorial sigue.
+        Assert.IsFalse(TutorialManager.ShouldStopForGameOver(
+            playerDead: false, playerDowned: false, gameOverVisible: false));
+        // Muerto antes de acabar el tutorial: se esconde y deja de avanzar.
+        Assert.IsTrue(TutorialManager.ShouldStopForGameOver(
+            playerDead: true, playerDowned: false, gameOverVisible: false));
+        // Game Over visible aunque el jugador no conste muerto: también se esconde.
+        Assert.IsTrue(TutorialManager.ShouldStopForGameOver(
+            playerDead: false, playerDowned: false, gameOverVisible: true));
+        // Caído en cooperativo no es fin de partida: puede revivir y el tutorial sigue,
+        // salvo que el Game Over ya se vea (ambos caídos).
+        Assert.IsFalse(TutorialManager.ShouldStopForGameOver(
+            playerDead: true, playerDowned: true, gameOverVisible: false));
+        Assert.IsTrue(TutorialManager.ShouldStopForGameOver(
+            playerDead: true, playerDowned: true, gameOverVisible: true));
+
+        // Cortar por muerte no marca el tutorial como visto: se repite la próxima partida.
+        Assert.IsTrue(TutorialManager.ShouldShow);
+    }
+
+    [Test]
     public void Mensaje_EntraYSaleConFundido()
     {
         var sequence = new TutorialSequence();

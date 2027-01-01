@@ -34,17 +34,28 @@ public class TutorialManager : MonoBehaviour
     // (también sirve para repetirlo); desactivado = no se muestra.
     public static void SetEnabled(bool enabled) => Completed = !enabled;
 
+    // Condición pura de corte al morir: si el jugador local está muerto (y no solo caído
+    // en cooperativo, de donde puede revivir) o el Game Over ya se ve, el tutorial se
+    // esconde y deja de avanzar sin marcarse completado, para repetirse en la próxima
+    // partida. Sin esto, el panel (último hijo del Canvas) quedaba congelado encima del
+    // Game Over: PauseUI.Lock deja IsPaused en false y timeScale 0 congela el fundido.
+    public static bool ShouldStopForGameOver(bool playerDead, bool playerDowned, bool gameOverVisible) =>
+        gameOverVisible || (playerDead && !playerDowned);
+
     private readonly TutorialSequence sequence = new TutorialSequence();
     private readonly bool mobile = Application.isMobilePlatform;
 
     private WaveManager waveManager;
     private PauseUI pauseUI;
+    private PlayerHealth playerHealth;
+    private GameOverUI gameOverUI;
     private GameObject panel;
     private CanvasGroup panelGroup;
     private TMP_Text label;
     private string shownKey;
     private bool started;
     private bool finished;
+    private bool stoppedForGameOver;
 
     // Sin tocar escenas: al cargar un nivel con el tutorial pendiente se crea el manager.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -68,15 +79,52 @@ public class TutorialManager : MonoBehaviour
     {
         waveManager = FindFirstObjectByType<WaveManager>();
         pauseUI = FindFirstObjectByType<PauseUI>();
+        playerHealth = FindLocalPlayer();
+        gameOverUI = FindFirstObjectByType<GameOverUI>(FindObjectsInactive.Include);
         BuildOverlay();
         LanguageManager.Changed += RefreshText;
+    }
+
+    // El jugador de este cliente: en cooperativo hay copias remotas que no deben cortar
+    // el tutorial si caen.
+    private static PlayerHealth FindLocalPlayer()
+    {
+        foreach (var health in FindObjectsByType<PlayerHealth>(FindObjectsSortMode.None))
+            if (!health.IsRemoteProxy) return health;
+        return null;
+    }
+
+    // Lo llama GameOverUI.Show antes de congelar el tiempo, y también se comprueba en
+    // Update por si el jugador muere antes de que salga el panel: esconde el tutorial y
+    // para la secuencia sin marcarlo completado (se repite en la próxima partida).
+    public void HideForGameOver()
+    {
+        if (stoppedForGameOver) return;
+        stoppedForGameOver = true;
+        if (panelGroup != null) panelGroup.alpha = 0f;
+        if (panel != null) panel.SetActive(false);
     }
 
     private void OnDestroy() => LanguageManager.Changed -= RefreshText;
 
     private void Update()
     {
-        if (finished || panel == null) return;
+        if (finished || stoppedForGameOver || panel == null) return;
+
+        // Muerte o Game Over visible: fuera el panel y la secuencia se para, sin marcar
+        // el tutorial como visto. Va antes que la pausa porque GameOverUI.Show llama a
+        // PauseUI.Lock (IsPaused queda en false) y timeScale 0 congelaría el fundido.
+        if (playerHealth == null) playerHealth = FindLocalPlayer();
+        if (gameOverUI == null)
+            gameOverUI = FindFirstObjectByType<GameOverUI>(FindObjectsInactive.Include);
+        if (ShouldStopForGameOver(
+                playerHealth != null && playerHealth.IsDead,
+                playerHealth != null && playerHealth.IsDowned,
+                gameOverUI != null && gameOverUI.IsVisible))
+        {
+            HideForGameOver();
+            return;
+        }
 
         // Con la pausa abierta el mensaje se esconde y la secuencia no avanza.
         if (pauseUI != null && pauseUI.IsPaused)
@@ -164,8 +212,15 @@ public class TutorialManager : MonoBehaviour
             label.font = template.font;
             label.fontSharedMaterial = template.fontSharedMaterial;
         }
+        // Texto más largo (EN, "your ship fires on its own at the nearest enemy"): con los
+        // avances reales de Orbitronio mide 1113 px a 44 pt, así que envuelve a 2 líneas
+        // (966 + 125 px) dentro de los 1024 px útiles (1080 - márgenes 28+28); 2 líneas a
+        // altura 1,0 em son 88 px y caben en los 112 útiles (132 - 10 - 10). El auto-size
+        // 32-44 es la garantía si la fuente cambia: encoge antes que salirse del panel.
         label.fontSize = 44f;
-        label.enableAutoSizing = false;
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 32f;
+        label.fontSizeMax = 44f;
         label.alignment = TextAlignmentOptions.Center;
         label.textWrappingMode = TextWrappingModes.Normal;
         label.color = Color.white;
