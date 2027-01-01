@@ -103,8 +103,12 @@ public class EnemyController : MonoBehaviour, IDamageable
 
         SFXManager.Instance?.PlayEnemyDeath();
 
-        if (AwardScore && ScoreManager.Instance != null)
-            ScoreManager.Instance.AddKillScore(scoreValue);
+        if (AwardScore)
+        {
+            RunState.EnemiesKilled++;
+            if (ScoreManager.Instance != null)
+                ScoreManager.Instance.AddKillScore(scoreValue);
+        }
 
         TryDropPowerUp();
 

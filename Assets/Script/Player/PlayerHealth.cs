@@ -204,7 +204,9 @@ public class PlayerHealth : MonoBehaviour
 
     private async System.Threading.Tasks.Task SaveMatchResult()
     {
-        if (!string.IsNullOrEmpty(GameData.RoomId)) return;
+        // En cooperativo también se guarda: cuenta para los logros (issue #112), aunque el
+        // servidor no da diamantes ni lo mete en el ranking.
+        bool isCoop = !string.IsNullOrEmpty(GameData.RoomId);
 
         if (NetworkManager.Instance == null || NetworkManager.Instance.IsGuest)
         {
@@ -215,9 +217,15 @@ public class PlayerHealth : MonoBehaviour
         try
         {
             int userId = NetworkManager.Instance.UserId;
-            var result = await ApiManager.Instance.SaveMatchResultAsync(userId, RunState.Wave, RunState.Score);
-            if (result != null && result.success && gameOverUI != null)
-                gameOverUI.ShowDiamonds(result.diamondsEarned, result.diamonds);
+            var result = await ApiManager.Instance.SaveMatchResultAsync(userId, RunState.Wave, RunState.Score,
+                RunState.EnemiesKilled, RunState.CollectiblesCollected,
+                Mathf.RoundToInt(RunState.ElapsedSeconds), isCoop);
+            if (result != null && result.success)
+            {
+                if (!isCoop && gameOverUI != null)
+                    gameOverUI.ShowDiamonds(result.diamondsEarned, result.diamonds);
+                AchievementManager.OnNewlyUnlocked(result.newlyUnlocked);
+            }
         }
         catch (System.Exception e)
         {

@@ -102,13 +102,18 @@ public class ApiManager : MonoBehaviour
     }
 
     // GUARDAR RESULTADO: devuelve los diamantes ganados y el saldo (issue #201), o null si no llega respuesta.
-    public async Task<MatchResultResponse> SaveMatchResultAsync(int userId, int bestWave, int score = 0)
+    public async Task<MatchResultResponse> SaveMatchResultAsync(int userId, int bestWave, int score = 0,
+        int enemiesKilled = 0, int collectiblesCollected = 0, int durationSeconds = 0, bool isCoop = false)
     {
         var body = JsonUtility.ToJson(new MatchResultRequest
         {
             userId = userId,
             bestWave = bestWave,
-            score = score
+            score = score,
+            enemiesKilled = enemiesKilled,
+            collectiblesCollected = collectiblesCollected,
+            durationSeconds = durationSeconds,
+            isCoop = isCoop
         });
         var result = await PostAsync("/match/result", body, NetworkManager.Instance.Token);
         return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<MatchResultResponse>(result);
@@ -140,6 +145,15 @@ public class ApiManager : MonoBehaviour
         var body = JsonUtility.ToJson(new UnlockSkinRequest { skinId = skinId });
         var result = await PostAsync("/shop/skins/unlock", body, NetworkManager.Instance.Token);
         return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<UnlockSkinResponse>(result);
+    }
+
+    // LOGROS (issue #112): estado y progreso del jugador de la sesión. null si no hay sesión o
+    // falla la red. El servidor evalúa también las partidas antiguas al pedirlos.
+    public async Task<AchievementsResponse> GetAchievementsAsync()
+    {
+        if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token)) return null;
+        var result = await GetAsync("/me/achievements", NetworkManager.Instance.Token);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<AchievementsResponse>(result);
     }
 
     // AMIGOS
@@ -239,9 +253,12 @@ public class ApiManager : MonoBehaviour
 [Serializable] public class ResetPasswordRequest { public string email; public string code; public string newPassword; }
 [Serializable] public class RankingEntry { public int userId; public string username; public int bestWave; public int score; }
 [Serializable] public class RankingList { public RankingEntry[] items; }
-[Serializable] public class MatchResultResponse { public bool success; public int diamondsEarned; public int diamonds; }
+[Serializable] public class MatchResultResponse { public bool success; public int diamondsEarned; public int diamonds; public string[] newlyUnlocked; }
 [Serializable] public class DiamondsResponse { public int diamonds; }
-[Serializable] public class MatchResultRequest { public int userId; public int bestWave; public int score; }
+[Serializable] public class MatchResultRequest { public int userId; public int bestWave; public int score; public int enemiesKilled; public int collectiblesCollected; public int durationSeconds; public bool isCoop; }
+// Logros (issue #112). El servidor manda los campos en minúscula; unlockedAt va en ISO 8601 o nulo.
+[Serializable] public class AchievementsResponse { public AchievementStateDto[] achievements; public string[] newlyUnlocked; }
+[Serializable] public class AchievementStateDto { public string id; public int progress; public int target; public bool unlocked; public string unlockedAt; }
 [Serializable] public class FriendRequestResponse { public bool success; public string message; public string code; }
 [Serializable] public class OnlineFriendsResponse { public string[] items; }
 [Serializable] public class UserResponse { public int userId; public string username; }

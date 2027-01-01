@@ -48,6 +48,12 @@ public class WaveManager : MonoBehaviour
         StartCoroutine(StartWithDelay());
     }
 
+    private void Update()
+    {
+        // Tiempo de partida para las estadísticas y los logros: en pausa no avanza.
+        RunState.ElapsedSeconds += Time.deltaTime;
+    }
+
     private void OnDestroy()
     {
         if (NetworkManager.Instance != null)
