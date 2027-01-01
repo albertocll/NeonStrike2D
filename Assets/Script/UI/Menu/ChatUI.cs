@@ -356,6 +356,7 @@ public class ChatUI : MonoBehaviour
             new Vector2(300f, 60f), 44f, false);
         Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -85f), new Vector2(330f, -25f));
         title.alignment = TextAlignmentOptions.MidlineLeft;
+        title.richText = false; // cabecera sin etiquetas TMP, igual que los mensajes
 
         _partnerText = CreateRobotoText(panel.transform, "Partner", 40f, Color.white);
         Place(_partnerText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(340f, -85f), new Vector2(-30f, -25f));
@@ -481,6 +482,7 @@ public class ChatUI : MonoBehaviour
         text.fontSize = fontSize;
         text.enableAutoSizing = false;
         text.color = color;
+        text.richText = false; // nombre del amigo y estado: texto, nunca etiquetas TMP
         text.raycastTarget = false;
         return text;
     }

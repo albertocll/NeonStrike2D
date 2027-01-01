@@ -242,4 +242,101 @@ public class ChatTests : IClassFixture<ApiFactory>
         var error = await anaWs.ReceiveTypeAsync("ChatError");
         Assert.Equal("CHAT_RATE_LIMITED", error.GetProperty("code").GetString());
     }
+
+    [Fact]
+    public async Task GameHub_NoEstaExpuesto()
+    {
+        // El cliente usa el WebSocket /ws; el hub SignalR heredado no se mapea (issues
+        // #67/#209): ni anónimo ni con sesión debe existir /gamehub.
+        var anon = factory.ClientWithIp(ApiFactory.NewIp());
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync("/gamehub")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await anon.PostAsync("/gamehub/negotiate?negotiateVersion=1", null)).StatusCode);
+
+        var (_, token) = await NewUserAsync("ChatAna11");
+        var auth = ClientWithToken(token);
+        Assert.Equal(HttpStatusCode.NotFound, (await auth.GetAsync("/gamehub")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await auth.PostAsync("/gamehub/negotiate?negotiateVersion=1", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Invitacion_Bloqueada_NoSeEntrega()
+    {
+        var (_, anaToken) = await NewUserAsync("ChatAna8");
+        var (_, betoToken) = await NewUserAsync("ChatBeto8");
+        var (_, coraToken) = await NewUserAsync("ChatCora8");
+        await using var anaWs = await ConnectAsync(anaToken, "ChatAna8");
+        await using var betoWs = await ConnectAsync(betoToken, "ChatBeto8");
+        await using var coraWs = await ConnectAsync(coraToken, "ChatCora8");
+
+        var block = await ClientWithToken(betoToken).PostAsJsonAsync("/chat/block/ChatAna8", new { });
+        Assert.Equal(HttpStatusCode.OK, block.StatusCode);
+
+        // Mismo error genérico que si Beto no estuviera conectado.
+        await anaWs.SendAsync("SendInvite", "ChatAna8", "ChatBeto8");
+        var error = await anaWs.ReceiveTypeAsync("InviteError");
+        Assert.Equal("PLAYER_OFFLINE", error.GetProperty("code").GetString());
+
+        // Lo primero que recibe Beto es la invitación de Cora: la de Ana nunca llegó.
+        await coraWs.SendAsync("SendInvite", "ChatCora8", "ChatBeto8");
+        var invite = await betoWs.ReceiveTypeAsync("InviteReceived");
+        Assert.Equal("ChatCora8", invite.GetProperty("fromUsername").GetString());
+        await coraWs.ReceiveTypeAsync("InviteWaiting");
+    }
+
+    [Fact]
+    public async Task SolicitudAmistad_Bloqueada_NoSeEntregaEnNingunSentido()
+    {
+        var (_, anaToken) = await NewUserAsync("ChatAna9");
+        var (_, betoToken) = await NewUserAsync("ChatBeto9");
+        var (_, coraToken) = await NewUserAsync("ChatCora9");
+        await using var anaWs = await ConnectAsync(anaToken, "ChatAna9");
+        await using var betoWs = await ConnectAsync(betoToken, "ChatBeto9");
+        await using var coraWs = await ConnectAsync(coraToken, "ChatCora9");
+
+        var block = await ClientWithToken(betoToken).PostAsJsonAsync("/chat/block/ChatAna9", new { });
+        Assert.Equal(HttpStatusCode.OK, block.StatusCode);
+
+        await anaWs.SendAsync("SendFriendRequest", "NombreFalso9", "ChatBeto9");
+        var error = await anaWs.ReceiveTypeAsync("FriendRequestError");
+        Assert.Equal("PLAYER_OFFLINE", error.GetProperty("code").GetString());
+
+        // Y al revés tampoco: quien bloqueó no puede avisar al bloqueado.
+        await betoWs.SendAsync("SendFriendRequest", "ChatBeto9", "ChatAna9");
+        var error2 = await betoWs.ReceiveTypeAsync("FriendRequestError");
+        Assert.Equal("PLAYER_OFFLINE", error2.GetProperty("code").GetString());
+
+        // Lo primero que recibe cada uno es el aviso de Cora, con su nombre real del token
+        // aunque el mensaje diga otro: los avisos bloqueados nunca llegaron.
+        await coraWs.SendAsync("SendFriendRequest", "NombreFalso9", "ChatBeto9");
+        var received = await betoWs.ReceiveTypeAsync("FriendRequestReceived");
+        Assert.Equal("ChatCora9", received.GetProperty("fromUsername").GetString());
+
+        await coraWs.SendAsync("SendFriendRequest", "NombreFalso9", "ChatAna9");
+        var received2 = await anaWs.ReceiveTypeAsync("FriendRequestReceived");
+        Assert.Equal("ChatCora9", received2.GetProperty("fromUsername").GetString());
+    }
+
+    [Fact]
+    public async Task SolicitudAmistad_SinToken_NoSeEntregaNiSuplanta()
+    {
+        var (_, betoToken) = await NewUserAsync("ChatBeto10");
+        var (_, coraToken) = await NewUserAsync("ChatCora10");
+        await using var betoWs = await ConnectAsync(betoToken, "ChatBeto10");
+        await using var coraWs = await ConnectAsync(coraToken, "ChatCora10");
+
+        await using var attacker = await WsClient.ConnectAsync(factory);
+        await attacker.SendAsync("Register", "Atacante10");
+        await attacker.ReceiveTypeAsync("Registered");
+
+        // Sin token no vale decir que eres otra persona: error genérico y nada entregado.
+        await attacker.SendAsync("SendFriendRequest", "ChatCora10", "ChatBeto10");
+        var error = await attacker.ReceiveTypeAsync("FriendRequestError");
+        Assert.Equal("PLAYER_OFFLINE", error.GetProperty("code").GetString());
+
+        await coraWs.SendAsync("SendFriendRequest", "NombreFalso10", "ChatBeto10");
+        var received = await betoWs.ReceiveTypeAsync("FriendRequestReceived");
+        Assert.Equal("ChatCora10", received.GetProperty("fromUsername").GetString());
+    }
 }

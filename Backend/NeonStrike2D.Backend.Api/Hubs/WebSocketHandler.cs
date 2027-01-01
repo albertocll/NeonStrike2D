@@ -163,7 +163,7 @@ public static class WebSocketHandler
                     await OnSendChatMessage(connectionId, args[0], args[1], scopeFactory, chatLimiter);
                     break;
                 case "SendFriendRequest":
-                    await OnSendFriendRequest(connectionId, args[0], args[1]);
+                    await OnSendFriendRequest(connectionId, args[1], scopeFactory);
                     break;
                 case "LevelComplete":
                     await OnLevelComplete(connectionId, args[0], args[1]);
@@ -368,11 +368,41 @@ public static class WebSocketHandler
             await SendToRoom(roomId, new { type = "LevelStart", scene = level.Scene });
     }
 
-    private static async Task OnSendFriendRequest(string connectionId, string claimedFrom, string toUsername)
+    // Aviso de solicitud de amistad (la solicitud en sí ya se creó por HTTP con sesión).
+    // Solo con token, como el chat: el remitente sale del token, nunca del nombre que dice
+    // el mensaje, y un bloqueo en cualquier sentido corta el aviso (issue #209). Todos los
+    // fallos dan el mismo error genérico que si el jugador no estuviera conectado, para no
+    // avisar a quien fue bloqueado ni confirmar si el destinatario existe.
+    private static async Task OnSendFriendRequest(string connectionId, string toUsername, IServiceScopeFactory scopeFactory)
     {
-        var fromUsername = NameOf(connectionId, claimedFrom);
-        if (UsernameToId.TryGetValue(toUsername, out var targetId))
-            await Send(targetId, new { type = "FriendRequestReceived", fromUsername });
+        if (!AuthenticatedIds.TryGetValue(connectionId, out var senderId)
+            || !AuthenticatedNames.TryGetValue(connectionId, out var fromUsername))
+        {
+            await Send(connectionId, new { type = "FriendRequestError", message = "El jugador no está conectado.", code = ErrorCodes.PlayerOffline });
+            return;
+        }
+
+        using var scope = scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var recipient = await db.Users.FirstOrDefaultAsync(u => u.Username == toUsername);
+        bool blocked = recipient != null && await db.UserBlocks.AnyAsync(b =>
+            (b.BlockerId == senderId && b.BlockedId == recipient.Id) ||
+            (b.BlockerId == recipient.Id && b.BlockedId == senderId));
+        if (recipient == null || recipient.Id == senderId || blocked)
+        {
+            await Send(connectionId, new { type = "FriendRequestError", message = "El jugador no está conectado.", code = ErrorCodes.PlayerOffline });
+            return;
+        }
+
+        // Solo recibe una conexión con token de ese jugador, no una que solo dice llamarse así.
+        if (!UsernameToId.TryGetValue(recipient.Username, out var targetId)
+            || !AuthenticatedIds.TryGetValue(targetId, out var targetUserId) || targetUserId != recipient.Id)
+        {
+            await Send(connectionId, new { type = "FriendRequestError", message = "El jugador no está conectado.", code = ErrorCodes.PlayerOffline });
+            return;
+        }
+
+        await Send(targetId, new { type = "FriendRequestReceived", fromUsername });
     }
 
 

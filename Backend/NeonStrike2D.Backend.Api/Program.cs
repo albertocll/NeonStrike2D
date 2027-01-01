@@ -44,20 +44,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
                 if (await SessionTokens.CurrentUsernameAsync(context.Principal!, db) == null)
                     context.Fail("Sesión cerrada.");
-            },
-            // SignalR no puede mandar cabeceras al conectar: el token va en ?access_token=.
-            OnMessageReceived = context =>
-            {
-                var accessToken = context.Request.Query["access_token"];
-                if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/gamehub"))
-                    context.Token = accessToken;
-                return Task.CompletedTask;
             }
         };
     });
 
 builder.Services.AddAuthorization();
-builder.Services.AddSignalR();
 builder.Services.AddGameRateLimits();
 builder.Services.AddSingleton<PasswordResetLimiter>();
 builder.Services.AddSingleton<ChatRateLimiter>();
@@ -685,8 +676,10 @@ app.MapGet("/users/{username}", async (string username, AppDbContext db) =>
 // ── WEBSOCKET ────────────────────────────────────────────────────────────────
 
 app.Map("/ws", WebSocketHandler.Handle).RequireRateLimiting(RateLimits.Public);
-// Hub SignalR (chat, issue #67): solo con sesión, nunca anónimo.
-app.MapHub<GameHub>("/gamehub").RequireAuthorization();
+// GameHub (SignalR) NO se mapea a propósito: el cliente usa el WebSocket /ws y los métodos
+// heredados del hub se fían del nombre que dice el mensaje (Register, invitaciones, salas),
+// así que exponerlo permitiría suplantar a otro jugador e interceptar su chat. No mapearlo
+// sin antes atar cada método a la identidad del token y comprobar bloqueos (issues #67/#209).
 
 // Solo en local: en produccion no se expone quien esta conectado (issue #281).
 if (app.Environment.IsDevelopment())
