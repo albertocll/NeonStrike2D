@@ -16,6 +16,10 @@ public class PlayerSync : MonoBehaviour
     private Animator _anim;
     private PlayerAutoOrientation2D _orientation;
 
+    // Identidad de esta nave en cooperativo: WeaponController la consulta tras Init
+    // para no meter la copia remota en disparo manual (#252).
+    public bool IsLocalPlayer => isLocalPlayer;
+
     public void Init(string roomId, bool isLocal)
     {
         _roomId = roomId;
@@ -33,6 +37,11 @@ public class PlayerSync : MonoBehaviour
             var joystick = GetComponent<Joystick>();
             if (joystick != null) joystick.enabled = false;
         }
+
+        // Ya se sabe si esta nave es la local: el arma decide el modo manual ahora,
+        // no en su Awake, cuando el mando de la copia remota aun estaba encendido.
+        var weapon = GetComponent<WeaponController>();
+        if (weapon != null) weapon.RefreshManualMode();
     }
 
     private void Update()

@@ -35,6 +35,9 @@ public class PlayerAutoOrientation2D : MonoBehaviour
     private Rect? arenaInner;
     private bool arenaSearched;
     private Vector2 remoteFacing = Vector2.right;
+    // Disparo manual (#252): mientras se apunta con el joystick de disparo, la nave mira
+    // en esa direccion en vez de hacia donde se mueve.
+    private Vector2? manualFacing;
     private float currentAngle;
     private bool mirrored;
 
@@ -44,7 +47,18 @@ public class PlayerAutoOrientation2D : MonoBehaviour
     public Vector2 CurrentAimDirection => lastAimDirection;
     public Transform CurrentTarget => currentTarget;
     // Hacia donde mira la nave (lo que se manda al otro jugador en cooperativo).
-    public Vector2 FacingDirection => IsLocal ? controller.FacingDirection : remoteFacing;
+    public Vector2 FacingDirection => IsLocal
+        ? manualFacing ?? controller.FacingDirection
+        : remoteFacing;
+
+    // Apuntado manual (#252): WeaponController lo pone al arrastrar el joystick de
+    // disparo y lo quita al soltar o al volver al centro.
+    public void SetManualFacing(Vector2 direction)
+    {
+        if (direction.sqrMagnitude > 0.0001f) manualFacing = direction.normalized;
+    }
+
+    public void ClearManualFacing() => manualFacing = null;
 
     private bool IsLocal => controller != null && controller.enabled;
 
