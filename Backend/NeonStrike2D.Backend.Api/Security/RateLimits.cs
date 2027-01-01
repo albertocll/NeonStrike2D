@@ -18,6 +18,7 @@ public static class RateLimits
     public const string Public = "publico";
     public const string MatchResult = "partida";
     public const string Session = "sesion";
+    public const string Moderation = "moderacion";
 
     public const string RejectedMessage = "Demasiados intentos. Espera un poco y vuelve a probar.";
 
@@ -39,6 +40,8 @@ public static class RateLimits
             options.AddPolicy(Public, context => Fixed(context, 60, TimeSpan.FromMinutes(1)));
             options.AddPolicy(MatchResult, context => PerUser(context, 10, TimeSpan.FromMinutes(1)));
             options.AddPolicy(Session, context => PerUser(context, 120, TimeSpan.FromMinutes(1)));
+            // Reportar a un jugador (issue #209): 10 por hora y jugador, de sobra para uso real.
+            options.AddPolicy(Moderation, context => PerUser(context, 10, TimeSpan.FromHours(1)));
         });
     }
 

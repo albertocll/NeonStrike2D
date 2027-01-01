@@ -15,6 +15,8 @@ public class AppDbContext : DbContext
     public DbSet<Friendship> Friendships => Set<Friendship>();
     public DbSet<PasswordResetCode> PasswordResetCodes => Set<PasswordResetCode>();
     public DbSet<UserSkin> UserSkins => Set<UserSkin>();
+    public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
+    public DbSet<UserReport> UserReports => Set<UserReport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -78,6 +80,26 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<PasswordResetCode>().Property(c => c.EmailHash).HasMaxLength(64);
         modelBuilder.Entity<PasswordResetCode>().HasIndex(c => c.EmailHash);
         modelBuilder.Entity<PasswordResetCode>().HasIndex(c => c.ExpiresAt);
+
+        // Bloqueos y reportes del chat (issue #209): se borran con cualquiera de las dos cuentas.
+        modelBuilder.Entity<UserBlock>().HasKey(b => new { b.BlockerId, b.BlockedId });
+        modelBuilder.Entity<UserBlock>()
+            .HasOne(b => b.Blocker).WithMany().HasForeignKey(b => b.BlockerId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<UserBlock>()
+            .HasOne(b => b.Blocked).WithMany().HasForeignKey(b => b.BlockedId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<UserReport>().Property(r => r.Reason).HasMaxLength(32);
+        modelBuilder.Entity<UserReport>().Property(r => r.Details).HasMaxLength(500);
+        modelBuilder.Entity<UserReport>().HasIndex(r => new { r.Status, r.CreatedAt });
+        modelBuilder.Entity<UserReport>().HasIndex(r => new { r.ReporterId, r.ReportedId, r.CreatedAt });
+        modelBuilder.Entity<UserReport>()
+            .HasOne(r => r.Reporter).WithMany().HasForeignKey(r => r.ReporterId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<UserReport>()
+            .HasOne(r => r.Reported).WithMany().HasForeignKey(r => r.ReportedId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         // Skins desbloqueadas (issue #115): una fila por jugador y skin; se borran con la cuenta.
         modelBuilder.Entity<UserSkin>().HasKey(s => new { s.UserId, s.SkinId });

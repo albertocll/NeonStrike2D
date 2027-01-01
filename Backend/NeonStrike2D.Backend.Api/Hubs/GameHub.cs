@@ -1,9 +1,21 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.SignalR;
+using NeonStrike2D.Backend.Api.Data;
+using NeonStrike2D.Backend.Api.Security;
 
 namespace NeonStrike2D.Backend.Api.Hubs;
 
 public class GameHub : Hub
 {
+    private readonly AppDbContext db;
+    private readonly ChatRateLimiter chatLimiter;
+
+    public GameHub(AppDbContext db, ChatRateLimiter chatLimiter)
+    {
+        this.db = db;
+        this.chatLimiter = chatLimiter;
+    }
+
     private static readonly Dictionary<string, List<string>> Rooms = new();
     private static readonly Dictionary<string, Dictionary<string, string>> RoomReady = new();
     public static readonly Dictionary<string, string> ConnectedUsers = new();
@@ -57,6 +69,50 @@ public class GameHub : Hub
             return;
 
         await Clients.Client(targetConnectionId).SendAsync("FriendRequestReceived", fromUsername);
+    }
+
+
+    // Chat 1 a 1 entre amigos (issues #67 y #209), con las mismas reglas que el WebSocket que usa
+    // el cliente: remitente del token, amistad aceptada, sin bloqueo en ningún sentido, límite de
+    // longitud y de velocidad, y el mensaje no se guarda. El hub se mapea con autorización.
+    public async Task SendChatMessage(string toUsername, string message)
+    {
+        if (!int.TryParse(Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var senderId))
+        {
+            await Clients.Caller.SendAsync("ChatError", ErrorCodes.ChatLoginRequired, "Inicia sesión para usar el chat.");
+            return;
+        }
+        var fromUsername = Context.User?.FindFirst(ClaimTypes.Name)?.Value ?? string.Empty;
+
+        var clean = ChatRules.Clean(message, int.MaxValue);
+        if (clean == null) return;
+        if (clean.Length > ChatRules.MaxMessageLength)
+        {
+            await Clients.Caller.SendAsync("ChatError", ErrorCodes.ChatTooLong,
+                $"El mensaje es demasiado largo (máximo {ChatRules.MaxMessageLength} caracteres).");
+            return;
+        }
+        if (!chatLimiter.TryAcquire(senderId))
+        {
+            await Clients.Caller.SendAsync("ChatError", ErrorCodes.ChatRateLimited, "Vas demasiado rápido. Espera unos segundos.");
+            return;
+        }
+
+        var (recipient, errorCode) = await ChatRules.CheckCanMessageAsync(db, senderId, toUsername);
+        if (recipient == null)
+        {
+            await Clients.Caller.SendAsync("ChatError", errorCode, "No puedes escribir a este jugador.");
+            return;
+        }
+        if (!ConnectedUsers.TryGetValue(recipient.Username, out var targetConnectionId))
+        {
+            await Clients.Caller.SendAsync("ChatError", ErrorCodes.PlayerOffline, "El jugador no está conectado.");
+            return;
+        }
+
+        var timestamp = DateTime.UtcNow.ToString("o");
+        await Clients.Client(targetConnectionId).SendAsync("ChatMessageReceived", fromUsername, clean, timestamp);
+        await Clients.Caller.SendAsync("ChatMessageSent", recipient.Username, clean, timestamp);
     }
 
     public async Task SendInvite(string fromUsername, string toUsername)

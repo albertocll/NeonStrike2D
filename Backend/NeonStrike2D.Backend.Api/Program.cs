@@ -44,13 +44,23 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
                 if (await SessionTokens.CurrentUsernameAsync(context.Principal!, db) == null)
                     context.Fail("Sesión cerrada.");
+            },
+            // SignalR no puede mandar cabeceras al conectar: el token va en ?access_token=.
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/gamehub"))
+                    context.Token = accessToken;
+                return Task.CompletedTask;
             }
         };
     });
 
 builder.Services.AddAuthorization();
+builder.Services.AddSignalR();
 builder.Services.AddGameRateLimits();
 builder.Services.AddSingleton<PasswordResetLimiter>();
+builder.Services.AddSingleton<ChatRateLimiter>();
 builder.Services.AddSingleton<IGoogleTokenVerifier, GoogleTokenVerifier>();
 builder.Services.AddHostedService<PasswordResetCleanup>();
 
@@ -118,6 +128,8 @@ app.MapDelete("/me", async (ClaimsPrincipal user, AppDbContext db) =>
         await sessions.ExecuteDeleteAsync();
         await db.Friendships.Where(f => f.RequesterId == userId || f.AddresseeId == userId).ExecuteDeleteAsync();
         await db.PasswordResetCodes.Where(c => c.UserId == userId).ExecuteDeleteAsync();
+        await db.UserBlocks.Where(b => b.BlockerId == userId || b.BlockedId == userId).ExecuteDeleteAsync();
+        await db.UserReports.Where(r => r.ReporterId == userId || r.ReportedId == userId).ExecuteDeleteAsync();
         await db.Users.Where(u => u.Id == userId).ExecuteDeleteAsync();
         await tx.CommitAsync();
     }
@@ -526,6 +538,14 @@ app.MapPost("/friends/request/{username}", async (string username, ClaimsPrincip
     if (addressee.Id == requesterId)
         return Results.BadRequest(new { Success = false, Message = "No puedes añadirte a ti mismo.", Code = ErrorCodes.CannotAddSelf });
 
+    // Con un bloqueo de por medio no se puede volver a pedir amistad (issue #209); el error es
+    // el mismo que si ya existiera una solicitud, para no avisar a quien fue bloqueado.
+    bool blocked = await db.UserBlocks.AnyAsync(b =>
+        (b.BlockerId == requesterId && b.BlockedId == addressee.Id) ||
+        (b.BlockerId == addressee.Id && b.BlockedId == requesterId));
+    if (blocked)
+        return Results.BadRequest(new { Success = false, Message = "Ya existe una solicitud entre estos usuarios.", Code = ErrorCodes.RequestExists });
+
     var exists = await db.Friendships.AnyAsync(f =>
         (f.RequesterId == requesterId && f.AddresseeId == addressee.Id) ||
         (f.RequesterId == addressee.Id && f.AddresseeId == requesterId));
@@ -575,6 +595,84 @@ app.MapGet("/friends/online", async (ClaimsPrincipal user, AppDbContext db) =>
     return Results.Ok(onlineFriends);
 }).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
 
+
+// ── CHAT: BLOQUEOS Y REPORTES (issue #209) ───────────────────────────────────
+// Los mensajes del chat no se guardan; aquí solo viven los bloqueos y los reportes, que se
+// revisan a mano cambiando el estado en la base de datos. El reportado no recibe ningún aviso.
+
+app.MapPost("/chat/block/{username}", async (string username, ClaimsPrincipal user, AppDbContext db) =>
+{
+    var blockerId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var blocked = await db.Users.FirstOrDefaultAsync(u => u.Username == username);
+    if (blocked == null)
+        return Results.BadRequest(new { Success = false, Message = "Usuario no encontrado.", Code = ErrorCodes.UserNotFound });
+    if (blocked.Id == blockerId)
+        return Results.BadRequest(new { Success = false, Message = "No puedes bloquearte a ti mismo.", Code = ErrorCodes.CannotAddSelf });
+
+    if (!await db.UserBlocks.AnyAsync(b => b.BlockerId == blockerId && b.BlockedId == blocked.Id))
+    {
+        db.UserBlocks.Add(new UserBlock { BlockerId = blockerId, BlockedId = blocked.Id });
+        await db.SaveChangesAsync();
+    }
+    return Results.Ok(new { Success = true, Message = "Jugador bloqueado." });
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
+
+app.MapDelete("/chat/block/{username}", async (string username, ClaimsPrincipal user, AppDbContext db) =>
+{
+    var blockerId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var blocked = await db.Users.FirstOrDefaultAsync(u => u.Username == username);
+    if (blocked != null)
+    {
+        var row = await db.UserBlocks.FirstOrDefaultAsync(b => b.BlockerId == blockerId && b.BlockedId == blocked.Id);
+        if (row != null)
+        {
+            db.UserBlocks.Remove(row);
+            await db.SaveChangesAsync();
+        }
+    }
+    return Results.Ok(new { Success = true, Message = "Jugador desbloqueado." });
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
+
+app.MapGet("/chat/blocks", async (ClaimsPrincipal user, AppDbContext db) =>
+{
+    var blockerId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var blocked = await db.UserBlocks
+        .Where(b => b.BlockerId == blockerId)
+        .Select(b => b.Blocked.Username)
+        .ToListAsync();
+    return Results.Ok(blocked);
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
+
+app.MapPost("/chat/report/{username}", async (string username, ChatReportRequest request, ClaimsPrincipal user, AppDbContext db) =>
+{
+    var reporterId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var reported = await db.Users.FirstOrDefaultAsync(u => u.Username == username);
+    if (reported == null)
+        return Results.BadRequest(new { Success = false, Message = "Usuario no encontrado.", Code = ErrorCodes.UserNotFound });
+    if (reported.Id == reporterId)
+        return Results.BadRequest(new { Success = false, Message = "No puedes reportarte a ti mismo.", Code = ErrorCodes.CannotAddSelf });
+    if (!ChatRules.IsValidReportReason(request.Reason))
+        return Results.BadRequest(new { Success = false, Message = "Elige un motivo válido.", Code = ErrorCodes.ReportReasonInvalid });
+
+    // Un reporte pendiente por par y día: repetir el envío no crea filas nuevas ni da pistas.
+    var since = DateTime.UtcNow.AddHours(-24);
+    bool already = await db.UserReports.AnyAsync(r =>
+        r.ReporterId == reporterId && r.ReportedId == reported.Id &&
+        r.Status == ReportStatus.Pending && r.CreatedAt >= since);
+    if (!already)
+    {
+        db.UserReports.Add(new UserReport
+        {
+            ReporterId = reporterId,
+            ReportedId = reported.Id,
+            Reason = request.Reason!,
+            Details = ChatRules.Clean(request.Details, ChatRules.MaxReportDetailsLength)
+        });
+        await db.SaveChangesAsync();
+    }
+    return Results.Ok(new { Success = true, Message = "Reporte enviado. Lo revisaremos." });
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Moderation);
+
 // ── USUARIOS ─────────────────────────────────────────────────────────────────
 
 app.MapGet("/users/{username}", async (string username, AppDbContext db) =>
@@ -587,6 +685,8 @@ app.MapGet("/users/{username}", async (string username, AppDbContext db) =>
 // ── WEBSOCKET ────────────────────────────────────────────────────────────────
 
 app.Map("/ws", WebSocketHandler.Handle).RequireRateLimiting(RateLimits.Public);
+// Hub SignalR (chat, issue #67): solo con sesión, nunca anónimo.
+app.MapHub<GameHub>("/gamehub").RequireAuthorization();
 
 // Solo en local: en produccion no se expone quien esta conectado (issue #281).
 if (app.Environment.IsDevelopment())

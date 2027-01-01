@@ -44,7 +44,7 @@ No está permitido:
 - Hacer trampas: modificar el juego o sus datos, usar programas externos para obtener ventaja o falsear resultados y puntuaciones.
 - Atacar, saturar o intentar acceder sin permiso al servidor, a la base de datos o a las cuentas de otros jugadores.
 - Aprovechar errores del juego en perjuicio de otros jugadores en vez de avisarnos.
-- Acosar, insultar o molestar a otros jugadores.
+- Acosar, insultar o molestar a otros jugadores. El chat entre amigos se rige además por las [normas del chat](https://neonstrike-game.netlify.app/politica-chat.html): puedes reportar y bloquear a un jugador desde el propio chat.
 - Usar el juego para fines ilegales.
 
 ### 6. Suspensión y cierre de cuentas
@@ -110,7 +110,7 @@ You may not:
 - Cheat: modify the game or its data, use external programs to gain an advantage, or fake results and scores.
 - Attack, overload or try to access without permission the server, the database or other players' accounts.
 - Exploit bugs to the detriment of other players instead of reporting them to us.
-- Harass, insult or bother other players.
+- Harass, insult or bother other players. Friend chat is also governed by the [chat rules](https://neonstrike-game.netlify.app/politica-chat.html): you can report and block a player from the chat itself.
 - Use the game for illegal purposes.
 
 ### 6. Suspension and account closure
