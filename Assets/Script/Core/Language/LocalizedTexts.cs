@@ -172,6 +172,21 @@ public static class LocalizedTexts
         { "skin.atlas-2", ("atlas imperial", "atlas imperial") },
         { "skin.nyx-1", ("nyx carmesi", "nyx crimson") },
         { "skin.nyx-2", ("nyx fantasma", "nyx phantom") },
+        // Mejoras de stats con diamantes (issue #202, Orbitronio)
+        { "upgrades.title", ("mejoras", "upgrades") },
+        { "upgrades.open", ("mejoras", "upgrades") },
+        { "upgrades.health", ("vida", "health") },
+        { "upgrades.speed", ("velocidad", "speed") },
+        { "upgrades.damage", ("dano", "damage") },
+        { "upgrades.level", ("nivel {0} de {1}", "level {0} of {1}") },
+        { "upgrades.max", ("maximo", "max") },
+        { "upgrades.needLogin", ("inicia sesion para ver mejoras", "log in to see upgrades") },
+        { "upgrades.loading", ("cargando mejoras", "loading upgrades") },
+        { "upgrades.offline", ("mejoras no disponibles", "upgrades offline") },
+        { "upgrades.error", ("no se ha podido mejorar", "upgrade failed") },
+        { "upgrades.maxed", ("ya esta al maximo", "already at max") },
+        { "upgrades.notFound", ("esa mejora no existe", "upgrade not found") },
+        { "upgrades.outdated", ("vuelve a abrir mejoras", "reopen upgrades") },
         { "stat.attack", ("ataque", "attack") },
         { "stat.defense", ("defensa", "defense") },
         { "stat.fireRate", ("cadencia", "fire rate") },
@@ -291,6 +306,10 @@ public static class LocalizedTexts
         { "SKIN_NOT_FOUND", "shop.notFound" },
         { "SKIN_ALREADY_OWNED", "shop.alreadyOwned" },
         { "NOT_ENOUGH_DIAMONDS", "shop.notEnough" },
+        { "CHARACTER_NOT_FOUND", "upgrades.notFound" },
+        { "UPGRADE_NOT_FOUND", "upgrades.notFound" },
+        { "UPGRADE_MAXED", "upgrades.maxed" },
+        { "UPGRADE_OUTDATED", "upgrades.outdated" },
     };
 
     public static IEnumerable<string> Keys => Texts.Keys;

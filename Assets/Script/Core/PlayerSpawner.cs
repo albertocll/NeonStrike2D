@@ -56,14 +56,22 @@ public class PlayerSpawner : MonoBehaviour
                 GameObject player = Instantiate(data.prefab, spawnPos, Quaternion.identity);
                 player.transform.localScale = data.scale;
 
+                // Mejoras compradas con diamantes (issue #202): porcentajes pequeños sobre la
+                // base de la nave. Solo la nave local; la del otro jugador las aplica su dueño.
                 var health = player.GetComponent<PlayerHealth>();
-                if (health) health.Init(data.maxHealth);
+                if (health) health.Init(CharacterUpgrades.UpgradedHealth(data.characterName, data.maxHealth));
 
                 var controller = player.GetComponent<PlayerController>();
-                if (controller) controller.Init(data.speed, data.damage, data.characterName);
+                if (controller) controller.Init(
+                    CharacterUpgrades.UpgradedSpeed(data.characterName, data.speed),
+                    data.damage, data.characterName);
 
                 var weapon = player.GetComponent<WeaponController>();
-                if (weapon) weapon.SetBulletSprite(data.bulletSprite, data.bulletScale);
+                if (weapon)
+                {
+                    weapon.SetBulletSprite(data.bulletSprite, data.bulletScale);
+                    weapon.SetDamageMultiplier(CharacterUpgrades.DamageMultiplier(data.characterName));
+                }
 
                 var anim = player.GetComponentInChildren<Animator>();
                 if (anim && data.animatorController)

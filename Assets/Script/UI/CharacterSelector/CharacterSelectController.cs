@@ -24,6 +24,7 @@ public class CharacterSelectController : MonoBehaviour
 
     private static readonly string[] Characters = { "Violet", "Cyrus", "Nyx", "Atlas" };
     private SkinShopController shop;
+    private UpgradesController upgrades;
 
     private void Awake()
     {
@@ -32,10 +33,15 @@ public class CharacterSelectController : MonoBehaviour
         CharacterLock.Attach(infoPanel_Atlas, "Atlas");
         BuildShop();
         SkinShop.Changed += OnShopChanged;
+        CharacterUpgrades.Changed += OnUpgradesChanged;
         RefreshSkins();
     }
 
-    private void OnDestroy() => SkinShop.Changed -= OnShopChanged;
+    private void OnDestroy()
+    {
+        SkinShop.Changed -= OnShopChanged;
+        CharacterUpgrades.Changed -= OnUpgradesChanged;
+    }
 
     private async void Start()
     {
@@ -44,6 +50,13 @@ public class CharacterSelectController : MonoBehaviour
         if (ApiManager.Instance == null) return;
         int? diamonds = await ApiManager.Instance.GetDiamondsAsync();
         if (this != null && diamonds.HasValue) ShowDiamonds(diamonds.Value);
+
+        // Mejoras compradas (issue #202): se cargan aquí para aplicarlas al aparecer la nave.
+        // Sin sesión no hay mejoras y se limpia lo que hubiera de otra cuenta.
+        if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token))
+            CharacterUpgrades.Clear();
+        else
+            await CharacterUpgrades.LoadAsync();
     }
 
     // Tienda de skins (issue #115): botón entre "volver" y "amigos", y el panel por encima de los demás
@@ -68,6 +81,16 @@ public class CharacterSelectController : MonoBehaviour
         shop = SkinShopController.Create(canvas, infoPanel_Violet.GetComponent<Image>(), close.GetComponent<Button>(), template, ShipOf);
         Transform invite = canvas.Find("ReceiveInvitePanel");
         if (invite != null) shop.transform.SetSiblingIndex(invite.GetSiblingIndex());
+
+        // Mejoras de stats (issue #202): botón a la izquierda del de la tienda y panel igual.
+        var openUpgrades = MenuUiFactory.CloneButton(template, canvas, "ButtonUpgrades", "upgrades.open", size, fontSize, OpenUpgrades);
+        var upgradesRect = (RectTransform)openUpgrades.transform;
+        upgradesRect.anchorMin = upgradesRect.anchorMax = upgradesRect.pivot = new Vector2(0.5f, 0f);
+        upgradesRect.anchoredPosition = new Vector2(-(size.x + 20f), ((RectTransform)friends).anchoredPosition.y);
+        upgradesRect.SetSiblingIndex(friends.GetSiblingIndex() + 1);
+
+        upgrades = UpgradesController.Create(canvas, infoPanel_Violet.GetComponent<Image>(), close.GetComponent<Button>(), template, ShipOf);
+        if (invite != null) upgrades.transform.SetSiblingIndex(invite.GetSiblingIndex());
     }
 
     public void OpenShop()
@@ -76,11 +99,23 @@ public class CharacterSelectController : MonoBehaviour
         if (shop != null) shop.Open();
     }
 
+    public void OpenUpgrades()
+    {
+        CloseAllCharacterPanels();
+        if (upgrades != null) upgrades.Open();
+    }
+
     // Tras comprar cambia el saldo, y tras equipar, los colores de las naves.
     private void OnShopChanged()
     {
         if (SkinShop.IsLoaded) ShowDiamonds(SkinShop.Diamonds);
         RefreshSkins();
+    }
+
+    // Comprar una mejora también cambia el saldo que se enseña arriba.
+    private void OnUpgradesChanged()
+    {
+        if (CharacterUpgrades.IsLoaded) ShowDiamonds(CharacterUpgrades.Diamonds);
     }
 
     // Las naves de esta pantalla llevan puesta la skin equipada.
