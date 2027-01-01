@@ -1,3 +1,5 @@
+using NeonStrike2D.Backend.Api.Security;
+
 namespace NeonStrike2D.Backend.Api.Models;
 
 public class User
@@ -17,6 +19,9 @@ public class User
 
     // Saldo de diamantes (issue #201). Se cambia con DiamondRules.ChangeAsync.
     public int Diamonds { get; set; }
+
+    // Avatar del perfil (issue #110): un id del catálogo del servidor, nunca una URL.
+    public string AvatarId { get; set; } = AvatarCatalog.Default;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

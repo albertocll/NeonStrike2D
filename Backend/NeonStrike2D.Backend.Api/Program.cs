@@ -97,10 +97,13 @@ app.MapGet("/me", async (ClaimsPrincipal user, AppDbContext db) =>
     var email = user.FindFirst(ClaimTypes.Email)?.Value;
 
     // Un token de una cuenta ya borrada no restaura la sesión (issue #280).
-    if (!int.TryParse(userId, out var id) || !await db.Users.AnyAsync(u => u.Id == id))
+    if (!int.TryParse(userId, out var id))
+        return Results.Unauthorized();
+    var avatarId = await db.Users.Where(u => u.Id == id).Select(u => u.AvatarId).FirstOrDefaultAsync();
+    if (avatarId == null)
         return Results.Unauthorized();
 
-    return Results.Ok(new { UserId = userId, Username = username, Email = email });
+    return Results.Ok(new { UserId = userId, Username = username, Email = email, AvatarId = avatarId });
 }).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
 
 // Borrado de cuenta (issue #280, requisito de Google Play): borra el usuario y todos sus datos
@@ -276,6 +279,49 @@ app.MapPut("/me/username", async (ChangeUsernameRequest request, ClaimsPrincipal
         await WebSocketHandler.DisconnectUserAsync(oldUsername);
 
     return Results.Ok(LoggedIn(user, "Nombre de usuario cambiado."));
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
+
+// Perfil editable (issue #110): nombre, avatar del catálogo y mejores marcas. Solo el propio,
+// el del token; en el cuerpo no viaja ningún id de usuario.
+app.MapGet("/profile", async (ClaimsPrincipal principal, AppDbContext db) =>
+{
+    var userId = int.Parse(principal.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var user = await db.Users.FirstAsync(u => u.Id == userId);
+    return Results.Ok(await ProfileOf(db, user, "Perfil cargado."));
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
+
+app.MapPut("/profile", async (UpdateProfileRequest request, ClaimsPrincipal principal, AppDbContext db) =>
+{
+    var userId = int.Parse(principal.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var user = await db.Users.FirstAsync(u => u.Id == userId);
+
+    // Campo nulo = no se toca. Con valor, se valida igual que al registrarse: nombre de 3 a 16
+    // y único sin distinguir mayúsculas; avatar solo del catálogo del servidor.
+    var username = request.Username?.Trim();
+    if (username != null)
+    {
+        if (!AccountRules.IsValidUsername(username))
+            return Results.BadRequest(new ProfileResponse { Success = false, Message = "El nombre de usuario debe tener entre 3 y 16 caracteres: letras, números o _.", Code = ErrorCodes.InvalidUsername });
+
+        if (await db.Users.AnyAsync(u => u.Id != userId && u.Username.ToLower() == username.ToLower()))
+            return Results.BadRequest(new ProfileResponse { Success = false, Message = "Ese username ya está en uso.", Code = ErrorCodes.UsernameTaken });
+    }
+
+    if (request.AvatarId != null && !AvatarCatalog.IsValid(request.AvatarId))
+        return Results.BadRequest(new ProfileResponse { Success = false, Message = "Ese avatar no existe.", Code = ErrorCodes.InvalidAvatar });
+
+    var oldUsername = user.Username;
+    if (username != null) user.Username = username;
+    if (request.AvatarId != null) user.AvatarId = request.AvatarId;
+    await db.SaveChangesAsync();
+
+    // El WebSocket está registrado con el nombre viejo: se cierra y el cliente vuelve a conectar.
+    if (oldUsername != user.Username)
+        await WebSocketHandler.DisconnectUserAsync(oldUsername);
+
+    var profile = await ProfileOf(db, user, "Perfil guardado.");
+    profile.Token = LoggedIn(user, profile.Message).Token;
+    return Results.Ok(profile);
 }).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
 
 // ── RECUPERAR CONTRASEÑA (issue #199) ───────────────────────────────────────
@@ -502,6 +548,7 @@ app.MapGet("/ranking", async (AppDbContext db) =>
     {
         UserId = g.Key,
         Username = g.First().User.Username,
+        AvatarId = g.First().User.AvatarId,
         BestWave = g.Max(r => r.RoundsWon),
         Score = g.Max(r => r.Score)
     })
@@ -561,6 +608,28 @@ app.MapPost("/friends/accept/{requesterId}", async (int requesterId, ClaimsPrinc
     return Results.Ok(new { Success = true, Message = "Solicitud aceptada." });
 }).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
 
+// Amigos aceptados con su avatar y si están conectados (issue #110). /friends/online sigue
+// devolviendo solo nombres para las versiones ya publicadas.
+app.MapGet("/friends", async (ClaimsPrincipal user, AppDbContext db) =>
+{
+    var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+    var friends = await db.Friendships
+        .Where(f => (f.RequesterId == userId || f.AddresseeId == userId) && f.Status == FriendshipStatus.Accepted)
+        .Select(f => f.RequesterId == userId
+            ? new { f.Addressee.Username, f.Addressee.AvatarId }
+            : new { f.Requester.Username, f.Requester.AvatarId })
+        .OrderBy(f => f.Username)
+        .ToListAsync();
+
+    return Results.Ok(friends.Select(f => new
+    {
+        f.Username,
+        f.AvatarId,
+        Online = WebSocketHandler.IsUserOnline(f.Username)
+    }));
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
+
 app.MapGet("/friends/online", async (ClaimsPrincipal user, AppDbContext db) =>
 {
     var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
@@ -581,7 +650,7 @@ app.MapGet("/users/{username}", async (string username, AppDbContext db) =>
 {
     var user = await db.Users.FirstOrDefaultAsync(u => u.Username == username);
     if (user == null) return Results.NotFound();
-    return Results.Ok(new { userId = user.Id, username = user.Username });
+    return Results.Ok(new { userId = user.Id, username = user.Username, avatarId = user.AvatarId });
 }).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
 
 // ── WEBSOCKET ────────────────────────────────────────────────────────────────
@@ -602,8 +671,24 @@ LoginResponse LoggedIn(User user, string message) => new()
     UserId = user.Id,
     Username = user.Username,
     Email = user.Email,
+    AvatarId = user.AvatarId,
     Token = SessionTokens.Create(user, builder.Configuration)
 };
+
+// Perfil con las mejores marcas guardadas (issue #110); sin partidas, ceros.
+async Task<ProfileResponse> ProfileOf(AppDbContext db, User user, string message)
+{
+    var results = db.GameResults.Where(r => r.UserId == user.Id);
+    return new ProfileResponse
+    {
+        Success = true,
+        Message = message,
+        Username = user.Username,
+        AvatarId = user.AvatarId,
+        BestWave = await results.MaxAsync(r => (int?)r.RoundsWon) ?? 0,
+        BestScore = await results.MaxAsync(r => (int?)r.Score) ?? 0
+    };
+}
 
 // Para las pruebas de integración (WebApplicationFactory).
 public partial class Program;
