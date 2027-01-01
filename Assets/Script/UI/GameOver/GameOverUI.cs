@@ -21,6 +21,10 @@ public class GameOverUI : MonoBehaviour
     // Al reiniciar se recarga la escena y vuelven a verse.
     [SerializeField] private GameObject[] hudToHide;
 
+    // True con el panel de fin de partida en pantalla (lo consulta el tutorial para
+    // esconderse y no quedar congelado encima).
+    public bool IsVisible => gameOverPanel != null && gameOverPanel.activeSelf;
+
     private void OnEnable() => LanguageManager.Changed += RefreshDiamonds;
 
     private void OnDisable() => LanguageManager.Changed -= RefreshDiamonds;
@@ -34,6 +38,13 @@ public class GameOverUI : MonoBehaviour
         var bossBar = FindFirstObjectByType<BossHealthBarUI>();
         if (bossBar != null)
             bossBar.Hide();
+
+        // Tutorial de la primera partida (#103): si muere antes de acabarlo, su panel se
+        // esconde ya (sin marcarlo completado) para que no quede congelado sobre el
+        // Game Over cuando timeScale pase a 0.
+        var tutorial = FindFirstObjectByType<TutorialManager>();
+        if (tutorial != null)
+            tutorial.HideForGameOver();
 
         if (DamageOverlay.Instance != null)
             DamageOverlay.Instance.Hide();
