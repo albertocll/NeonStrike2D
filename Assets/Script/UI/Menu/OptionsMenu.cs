@@ -166,6 +166,7 @@ public class OptionsMenu : MonoBehaviour
     private void Awake()
     {
         if (!TryGetComponent(out DeleteAccountButton _)) gameObject.AddComponent<DeleteAccountButton>();
+        if (!TryGetComponent(out StatsUI _)) gameObject.AddComponent<StatsUI>();
         if (!TryGetComponent(out LegalLinks _)) gameObject.AddComponent<LegalLinks>();
     }
 }

@@ -48,6 +48,11 @@ public class WaveManager : MonoBehaviour
         StartCoroutine(StartWithDelay());
     }
 
+    private void Update()
+    {
+        RunState.PlaySeconds += Time.deltaTime;
+    }
+
     private void OnDestroy()
     {
         if (NetworkManager.Instance != null)

@@ -233,6 +233,17 @@ public static class LocalizedTexts
         { "gameOver.missing", ("te faltan {0} puntos para tu record", "{0} points to beat your best") },
         { "gameOver.diamonds", ("diamantes ganados {0}   total {1}", "diamonds earned {0}   total {1}") },
 
+        // Estadísticas del jugador (issue #111, Orbitronio)
+        { "stats.open", ("estadisticas", "statistics") },
+        { "stats.title", ("estadisticas", "statistics") },
+        { "stats.games", ("partidas jugadas", "games played") },
+        { "stats.enemies", ("enemigos eliminados", "enemies defeated") },
+        { "stats.bestWave", ("mejor oleada", "best wave") },
+        { "stats.bestScore", ("mejor puntuacion", "best score") },
+        { "stats.playTime", ("tiempo jugado", "time played") },
+        { "stats.collectibles", ("coleccionables", "collectibles") },
+        { "stats.error", ("no se pudieron cargar", "could not load them") },
+
         // Ranking
         { "ranking.title", ("ranking", "ranking") },
         { "ranking.loading", ("Cargando...", "Loading...") },

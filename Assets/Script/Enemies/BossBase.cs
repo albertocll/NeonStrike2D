@@ -201,8 +201,12 @@ public abstract class BossBase : MonoBehaviour, IDamageable, IBoss, IRemoteBoss
 
         SFXManager.Instance?.PlayEnemyDeath();
         ImpactFx.BossDown();
-        if (AwardScore && ScoreManager.Instance != null)
-            ScoreManager.Instance.AddScore(scoreValue);
+        if (AwardScore)
+        {
+            RunState.RegisterEnemyKilled();
+            if (ScoreManager.Instance != null)
+                ScoreManager.Instance.AddScore(scoreValue);
+        }
 
         foreach (var prefab in guaranteedDropPrefabs)
         {
