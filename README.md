@@ -9,25 +9,58 @@
 
 ---
 
-## 📖 Sobre el proyecto
+## 📖 Qué es
 
 **NeonStrike2D** es un juego de acción 2D top-down con estética cyberpunk, desarrollado como Trabajo de Fin de Grado. Combina combate en arena, sistema de oleadas con dificultad creciente y multijugador online cooperativo en tiempo real, todo soportado por un backend propio en ASP.NET Core con base de datos PostgreSQL y comunicación en tiempo real por WebSocket.
 
-🌐 **Web del lore:** [neonstrike-game.netlify.app](https://neonstrike-game.netlify.app)
+🌐 **Web del lore:** [neonstrike-game.netlify.app](https://neonstrike-game.netlify.app) · **Descargar:** [neonstrike-game.netlify.app/descargar.html](https://neonstrike-game.netlify.app/descargar.html)
 <!-- enlace de Google Play: se añade al pasar a producción -->
 
 ---
+
+## 📥 Descargar
+
+<p align="center">
+  <a href="https://neonstrike-game.netlify.app/descargar.html"><img src="docs/img/qr-landing.png" alt="Código QR a la web de NeonStrike2D" width="180"></a>
+</p>
+
+El juego **no está publicado para todo el mundo**: sigue en **prueba cerrada en Google Play** y solo lo pueden instalar las personas invitadas. La **versión 1.0.4** ya está integrada en la rama principal del repositorio (31/12/2026), pero eso no significa que esté disponible en Google Play: falta compilar y subir su AAB a la prueba cerrada. No hay APK público; el instalador se distribuye únicamente a través de Google Play. Escanea el código con el móvil para abrir la [web del juego](https://neonstrike-game.netlify.app) y compartirla, o entra en la [página de descarga](https://neonstrike-game.netlify.app/descargar.html) para ver cómo conseguirlo. Cuando salga en producción, ahí aparecerá el enlace público de Google Play.
+
+---
+
+## ▶️ Cómo se usa
+
+1. Instala el juego desde Google Play (prueba cerrada, por invitación; la 1.0.4 del repositorio aún no está subida).
+2. Crea tu cuenta o entra como invitado.
+3. Elige tu piloto de la Brigada Neon y sobrevive a las oleadas: la nave apunta sola al enemigo más cercano, tú te mueves y esquivas.
+4. Para jugar con un amigo, envíale una solicitud de amistad y crea una partida cooperativa: los dos tenéis que confirmar para empezar.
+
+Los controles completos (PC y Android) están en [Cómo jugar](#-cómo-jugar).
+
+---
+
+## 🎬 Demo
+
+No hay demo jugable en el navegador (no existe build web del juego). Esto es un recorrido por las capturas reales del juego:
+
+<p align="center">
+  <img src="docs/img/recorrido.gif" alt="Recorrido por las capturas de NeonStrike2D: Level 1, The Grid, Core Chamber, jefe NexusCore, menú principal y selección de personaje" width="640">
+</p>
+
+<p align="center"><em>Level 1, The Grid, Core Chamber, el jefe NexusCore, el menú principal y la selección de personaje.</em></p>
 
 ## 🆕 Novedades
 
 - 🗺️ **7 niveles**: Level 1, The Grid, Plasma Frontier, Drone Hive, Corrupted Signal Zone, Core Chamber y Sector 7.
 - 👹 **6 jefes**, uno al final de cada nivel salvo Sector 7: Sentinel, DataCrawler, Bulwark, Hivemind, Specter y NexusCore.
 - 🌍 **Español e inglés**, con selector de idioma en el juego.
-- 🎵 **Música por momento de juego**: una pista por zona, otra por jefe y dos crescendos antes de cada jefe, con fundidos entre pistas. Las pistas son de Pixabay y de un pack CC0 (ver [docs/audio/licencias-musica.md](docs/audio/licencias-musica.md)).
+- 🎵 **Música por momento de juego**: una pista por zona, otra por jefe y dos crescendos antes de cada jefe, con fundidos entre pistas. Desde la 1.0.4, las pistas de zona, crescendo y jefe son propias, generadas por síntesis sin muestras de terceros (ver [docs/audio/licencias-musica.md](docs/audio/licencias-musica.md)).
 
 ---
 
 ## 📸 Capturas
+
+Capturas reales del juego (los menús de las capturas están en inglés). También están en la [web](https://neonstrike-game.netlify.app/#capturas).
 
 | ![Level1](docs/img/level1.webp) | ![The Grid](docs/img/the-grid.webp) |
 |:---:|:---:|
@@ -292,7 +325,7 @@ El juego se publica en Google Play como AAB:
 
 ## 🗺️ Roadmap
 
-**Estado actual:** en prueba cerrada en Google Play.
+**Estado actual:** en prueba cerrada en Google Play, no publicado para todo el mundo. La 1.0.4 está en la rama principal desde el 31/12/2026, pendiente de compilar y subir su AAB a la prueba cerrada; la versión completa (2,99 €, pago único) está preparada en el código, pendiente de crear el producto `version_completa` en Google Play.
 
 ### ✅ Completado
 - 4 personajes jugables con stats, animaciones y ScriptableObjects
@@ -318,7 +351,8 @@ El juego se publica en Google Play como AAB:
 - Recuperación de contraseña por código de 6 dígitos
 - Diamantes por partida y tienda de skins: 8 skins, dos por personaje
 - Combo de bajas, récord personal y golpes con más peso
-- Versión completa con pago único: desbloquea a Cyrus, Nyx y Atlas
+- Versión completa con pago único (2,99 €): desbloquea a Cyrus, Nyx y Atlas (producto `version_completa` de Google Play aún por crear)
+- Inicio de sesión con Google
 
 ### 🔮 Futuro
 **v1.1**
@@ -328,7 +362,6 @@ El juego se publica en Google Play como AAB:
 - Estadísticas del jugador (#111)
 - Perfil de usuario editable (#110)
 - Tutorial para nuevos jugadores (#103)
-- Autenticación con Google (#75)
 
 ---
 
