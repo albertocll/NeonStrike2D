@@ -157,6 +157,11 @@ namespace NeonStrike2D.Backend.Api.Migrations
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<DateTime?>("UsedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -170,6 +175,8 @@ namespace NeonStrike2D.Backend.Api.Migrations
                     b.HasIndex("ExpiresAt");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("EmailHash", "Purpose");
 
                     b.ToTable("PasswordResetCodes");
                 });
@@ -201,6 +208,9 @@ namespace NeonStrike2D.Backend.Api.Migrations
 
                     b.Property<int>("SessionVersion")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("TwoFactorEnabled")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Username")
                         .IsRequired()

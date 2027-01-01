@@ -7,13 +7,20 @@ namespace NeonStrike2D.Backend.Tests;
 // Sustituye a Brevo en las pruebas: guarda los códigos enviados a cada correo.
 public sealed class FakeMailer : IPasswordResetMailer
 {
-    public sealed record Sent(string Code, bool English);
+    // TwoFactor: el código es del login 2FA (issue #200), no de recuperación de contraseña.
+    public sealed record Sent(string Code, bool English, bool TwoFactor = false);
 
     private readonly ConcurrentDictionary<string, Channel<Sent>> inbox = new();
 
     public Task SendCodeAsync(string toEmail, string code, bool english, CancellationToken cancellationToken = default)
     {
         Box(toEmail).Writer.TryWrite(new Sent(code, english));
+        return Task.CompletedTask;
+    }
+
+    public Task SendTwoFactorCodeAsync(string toEmail, string code, bool english, CancellationToken cancellationToken = default)
+    {
+        Box(toEmail).Writer.TryWrite(new Sent(code, english, TwoFactor: true));
         return Task.CompletedTask;
     }
 

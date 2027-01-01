@@ -32,6 +32,7 @@ public static class LocalizedTexts
         { "options.leftHanded", ("modo zurdo", "left handed") },
         { "options.logout", ("cerrar sesion", "log out") },
         { "options.deleteAccount", ("borrar cuenta", "delete account") },
+        { "options.twoFactor", ("2fa por correo", "email 2fa") },
         { "options.privacy", ("politica de privacidad", "privacy policy") },
         { "options.terms", ("terminos de uso", "terms of use") },
 
@@ -96,6 +97,19 @@ public static class LocalizedTexts
         { "msg.registering", ("Registrando...", "Signing up...") },
         { "msg.registered", ("Registro correcto. Ahora inicia sesión.", "Account created. Now log in.") },
         { "msg.registerError", ("No se pudo completar el registro.", "Sign up failed.") },
+
+        // Verificación en dos pasos (issue #200): título y botones en Orbitronio, mensajes en Roboto
+        { "twoFactor.title", ("codigo de acceso", "login code") },
+        { "twoFactor.confirm", ("verificar", "verify") },
+        { "twoFactor.enable", ("activar 2fa", "enable 2fa") },
+        { "twoFactor.disable", ("desactivar 2fa", "disable 2fa") },
+        { "twoFactor.sent", ("Te hemos enviado un código a tu correo. Caduca en 15 minutos.", "We sent a code to your email. It expires in 15 minutes.") },
+        { "twoFactor.verifying", ("Verificando...", "Verifying...") },
+        { "twoFactor.error", ("No se pudo verificar el código.", "Could not verify the code.") },
+        { "twoFactor.settings", ("Con la verificación en dos pasos, al iniciar sesión te pediremos un código enviado a tu correo. Escribe tu contraseña para cambiarla.", "With two-step verification, signing in asks for a code sent to your email. Enter your password to change it.") },
+        { "twoFactor.on", ("Verificación en dos pasos activada.", "Two-step verification is on.") },
+        { "twoFactor.off", ("Verificación en dos pasos desactivada.", "Two-step verification is off.") },
+        { "twoFactor.noPassword", ("Esta cuenta entra con Google y no tiene contraseña: el 2FA por correo no se puede activar.", "This account signs in with Google and has no password: email 2FA cannot be enabled.") },
 
         // Mensajes de recuperar contraseña (Roboto)
         { "forgot.hint", ("Escribe tu correo y te enviaremos un código.", "Enter your email and we'll send you a code.") },
@@ -288,6 +302,8 @@ public static class LocalizedTexts
         { "GOOGLE_EMAIL_NOT_VERIFIED", "google.error" },
         { "GOOGLE_OTHER_ACCOUNT", "google.otherAccount" },
         { "USE_GOOGLE", "google.useGoogle" },
+        { "TWO_FACTOR_REQUIRED", "twoFactor.sent" },
+        { "TWO_FACTOR_NO_PASSWORD", "twoFactor.noPassword" },
         { "SKIN_NOT_FOUND", "shop.notFound" },
         { "SKIN_ALREADY_OWNED", "shop.alreadyOwned" },
         { "NOT_ENOUGH_DIAMONDS", "shop.notEnough" },

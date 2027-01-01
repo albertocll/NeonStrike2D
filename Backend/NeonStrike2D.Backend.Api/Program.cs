@@ -97,10 +97,11 @@ app.MapGet("/me", async (ClaimsPrincipal user, AppDbContext db) =>
     var email = user.FindFirst(ClaimTypes.Email)?.Value;
 
     // Un token de una cuenta ya borrada no restaura la sesión (issue #280).
-    if (!int.TryParse(userId, out var id) || !await db.Users.AnyAsync(u => u.Id == id))
-        return Results.Unauthorized();
+    if (!int.TryParse(userId, out var id)) return Results.Unauthorized();
+    var twoFactor = await db.Users.Where(u => u.Id == id).Select(u => (bool?)u.TwoFactorEnabled).FirstOrDefaultAsync();
+    if (twoFactor == null) return Results.Unauthorized();
 
-    return Results.Ok(new { UserId = userId, Username = username, Email = email });
+    return Results.Ok(new { UserId = userId, Username = username, Email = email, TwoFactorEnabled = twoFactor.Value });
 }).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
 
 // Borrado de cuenta (issue #280, requisito de Google Play): borra el usuario y todos sus datos
@@ -168,7 +169,89 @@ app.MapPost("/register", async (RegisterRequest request, AppDbContext db) =>
     return Results.Ok(new RegisterResponse { Success = true, Message = "Usuario registrado correctamente." });
 }).RequireRateLimiting(RateLimits.Register);
 
-app.MapPost("/login", async (LoginRequest request, AppDbContext db) =>
+
+// Reto 2FA (issue #200), compartido por el login con contraseña y el de Google: una cuenta
+// mixta (Google + contraseña puesta por recuperación) con el 2FA activado no entra por
+// /auth/google con JWT directo, pasa por el mismo código por correo. El JWT solo sale de
+// /auth/login/verify-2fa.
+//
+// Emisión limitada por correo (3 por hora, como la recuperación): nadie con la contraseña o
+// el Google de la víctima puede inundarle el buzón ni invalidarle el código una y otra vez.
+// Además, un código recién enviado (menos de un minuto) no se sustituye: se devuelve el mismo
+// estado intermedio y sigue valiendo el que ya va camino del buzón. Si se agota el límite de
+// emisión pero queda un código vigente, se conserva ese en vez de dejar al jugador sin salida;
+// solo sin código vigente se responde 429.
+async Task<IResult> TwoFactorChallengeAsync(User user, string? language, AppDbContext db,
+    PasswordResetLimiter limiter, IPasswordResetMailer mailer, ILogger logger)
+{
+    LoginResponse Intermediate() => new()
+    {
+        Success = false,
+        Message = "Te hemos enviado un código a tu correo para terminar de iniciar sesión.",
+        Code = ErrorCodes.TwoFactorRequired,
+        UserId = user.Id,
+        Username = user.Username,
+        Email = user.Email,
+        Token = string.Empty,
+        RequiresTwoFactor = true,
+        TwoFactorEnabled = true
+    };
+
+    var email = PasswordResetRules.NormalizeEmail(user.Email);
+    var emailHash = PasswordResetRules.HashEmail(email);
+    var now = DateTime.UtcNow;
+    var current = await db.PasswordResetCodes
+        .Where(c => c.EmailHash == emailHash && c.Purpose == PasswordResetRules.PurposeTwoFactorLogin)
+        .OrderByDescending(c => c.CreatedAt)
+        .FirstOrDefaultAsync();
+    bool currentUsable = current != null && current.UserId == user.Id && current.UsedAt == null
+        && current.ExpiresAt > now && current.Attempts < PasswordResetRules.MaxAttempts;
+
+    if (currentUsable && current!.CreatedAt > now.AddMinutes(-1))
+        return Results.Ok(Intermediate());
+
+    if (!limiter.TryTwoFactorIssue(email))
+        return currentUsable
+            ? Results.Ok(Intermediate())
+            : Results.Json(new LoginResponse { Success = false, Message = RateLimits.RejectedMessage, Code = ErrorCodes.RateLimited },
+                statusCode: StatusCodes.Status429TooManyRequests);
+
+    var oldRows = await db.PasswordResetCodes
+        .Where(c => (c.EmailHash == emailHash && c.Purpose == PasswordResetRules.PurposeTwoFactorLogin)
+                    || c.ExpiresAt < now - PasswordResetRules.KeepExpired)
+        .ToListAsync();
+    db.PasswordResetCodes.RemoveRange(oldRows);
+
+    var code = PasswordResetRules.NewCode();
+    db.PasswordResetCodes.Add(new PasswordResetCode
+    {
+        EmailHash = emailHash,
+        UserId = user.Id,
+        Purpose = PasswordResetRules.PurposeTwoFactorLogin,
+        CodeHash = PasswordResetRules.HashCode(code),
+        CreatedAt = now,
+        ExpiresAt = now + PasswordResetRules.Lifetime
+    });
+    await db.SaveChangesAsync();
+
+    bool english = string.Equals(language?.Trim(), "en", StringComparison.OrdinalIgnoreCase);
+    var to = user.Email;
+    _ = Task.Run(async () =>
+    {
+        try
+        {
+            await mailer.SendTwoFactorCodeAsync(to, code, english);
+        }
+        catch (Exception e)
+        {
+            logger.LogError("No se pudo enviar el correo con el código 2FA: {Error}", e.GetType().Name);
+        }
+    });
+
+    return Results.Ok(Intermediate());
+}
+
+app.MapPost("/login", async (LoginRequest request, AppDbContext db, PasswordResetLimiter limiter, IPasswordResetMailer mailer, ILogger<Program> logger) =>
 {
     if (string.IsNullOrWhiteSpace(request.Email))
         return Results.BadRequest(new LoginResponse { Success = false, Message = "El email o usuario es obligatorio.", Code = ErrorCodes.LoginRequired });
@@ -195,12 +278,115 @@ app.MapPost("/login", async (LoginRequest request, AppDbContext db) =>
     if (result == PasswordVerificationResult.Failed)
         return Results.BadRequest(new LoginResponse { Success = false, Message = "Credenciales incorrectas.", Code = ErrorCodes.BadCredentials });
 
+    // 2FA activado (issue #200): contraseña correcta no basta, falta el código por correo.
+    if (user.TwoFactorEnabled)
+        return await TwoFactorChallengeAsync(user, request.Language, db, limiter, mailer, logger);
+
     return Results.Ok(LoggedIn(user, "Login correcto."));
 }).RequireRateLimiting(RateLimits.Login);
 
+// Verificación 2FA (issue #200): correo + código del login -> JWT. Mismas reglas que la
+// recuperación (6 dígitos, 15 minutos, 5 intentos, un solo uso) pero solo valen códigos con
+// propósito de login, y solo si la cuenta tiene el 2FA activado.
+//
+// Sin limitador propio por correo: este endpoint no pide contraseña, así que cualquiera que
+// supiera el correo podría quemarlo y dejar al jugador sin poder verificar (y el 429 delataría
+// que la cuenta tiene 2FA). No hace falta: cada código admite 5 intentos y solo se emiten 3 por
+// hora y correo, así que adivinar queda en 15 intentos por hora y cuenta como máximo. El límite
+// por IP del login sigue aplicando.
+async Task<IResult> VerifyTwoFactor(VerifyTwoFactorRequest request, AppDbContext db)
+{
+    static IResult Error(string message, string code) =>
+        Results.BadRequest(new LoginResponse { Success = false, Message = message, Code = code });
+
+    if (string.IsNullOrWhiteSpace(request.Email))
+        return Error("El email o usuario es obligatorio.", ErrorCodes.LoginRequired);
+
+    if (string.IsNullOrWhiteSpace(request.Code))
+        return Error("El código es obligatorio.", ErrorCodes.CodeRequired);
+
+    var input = request.Email.Trim().ToLower();
+    var user = input.Contains('@')
+        ? await db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == input)
+        : await db.Users.FirstOrDefaultAsync(u => u.Username.ToLower() == input);
+
+    // Sin cuenta o sin 2FA no hay código que valga; mismo error que un código incorrecto.
+    var invalid = Error("El código no es correcto.", ErrorCodes.InvalidCode);
+    if (user == null || !user.TwoFactorEnabled)
+        return invalid;
+
+    var emailHash = PasswordResetRules.HashEmail(PasswordResetRules.NormalizeEmail(user.Email));
+    var entry = await db.PasswordResetCodes
+        .Where(c => c.EmailHash == emailHash && c.Purpose == PasswordResetRules.PurposeTwoFactorLogin)
+        .OrderByDescending(c => c.CreatedAt)
+        .FirstOrDefaultAsync();
+
+    if (entry == null || entry.UserId != user.Id)
+        return invalid;
+
+    if (entry.UsedAt != null)
+        return Error("Ese código ya se ha usado. Inicia sesión otra vez para recibir otro.", ErrorCodes.CodeUsed);
+
+    if (entry.ExpiresAt <= DateTime.UtcNow)
+        return Error("El código ha caducado. Inicia sesión otra vez para recibir otro.", ErrorCodes.CodeExpired);
+
+    var tooMany = Error("Demasiados intentos con este código. Inicia sesión otra vez para recibir otro.", ErrorCodes.TooManyAttempts);
+    if (entry.Attempts >= PasswordResetRules.MaxAttempts)
+        return tooMany;
+
+    var code = request.Code.Trim();
+    if (!PasswordResetRules.IsWellFormed(code) || !PasswordResetRules.VerifyCode(entry.CodeHash, code))
+    {
+        entry.Attempts++;
+        await db.SaveChangesAsync();
+        return entry.Attempts >= PasswordResetRules.MaxAttempts ? tooMany : invalid;
+    }
+
+    entry.UsedAt = DateTime.UtcNow;
+    await db.SaveChangesAsync();
+    return Results.Ok(LoggedIn(user, "Login correcto."));
+}
+
+app.MapPost("/auth/login/verify-2fa", VerifyTwoFactor).RequireRateLimiting(RateLimits.Login);
+app.MapPost("/login/verify-2fa", VerifyTwoFactor).RequireRateLimiting(RateLimits.Login);
+
+// Activar/desactivar el 2FA desde ajustes (issue #200), confirmando la contraseña en los dos
+// casos, con límite propio estricto (5 por hora y usuario) para que un token robado no sirva
+// para adivinar la contraseña a base de intentos. Al cambiarlo se borran los códigos de login
+// pendientes y se revocan las sesiones abiertas (SessionVersion): un JWT anterior, de hasta 30
+// días, no puede seguir entrando sin pasar el 2FA recién activado, y tampoco sobrevive a
+// desactivarlo. El cliente que hace el cambio recibe un token nuevo en la respuesta y sigue
+// dentro; los demás dispositivos tienen que volver a iniciar sesión.
+app.MapPut("/me/two-factor", async (SetTwoFactorRequest request, ClaimsPrincipal principal, AppDbContext db) =>
+{
+    var userId = int.Parse(principal.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var user = await db.Users.FirstAsync(u => u.Id == userId);
+
+    if (string.IsNullOrEmpty(user.PasswordHash))
+        return Results.BadRequest(new { Success = false, Message = "Esta cuenta entra con Google y no tiene contraseña: el 2FA por correo no se puede activar.", Code = ErrorCodes.TwoFactorNoPassword });
+
+    if (string.IsNullOrEmpty(request.Password) ||
+        new PasswordHasher<User>().VerifyHashedPassword(user, user.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
+        return Results.BadRequest(new { Success = false, Message = "Credenciales incorrectas.", Code = ErrorCodes.BadCredentials });
+
+    bool changed = user.TwoFactorEnabled != request.Enabled;
+    user.TwoFactorEnabled = request.Enabled;
+    if (changed) user.SessionVersion++;
+    var pending = await db.PasswordResetCodes
+        .Where(c => c.UserId == userId && c.Purpose == PasswordResetRules.PurposeTwoFactorLogin)
+        .ToListAsync();
+    db.PasswordResetCodes.RemoveRange(pending);
+    await db.SaveChangesAsync();
+    if (changed) await WebSocketHandler.DisconnectUserAsync(user.Username);
+
+    return Results.Ok(LoggedIn(user,
+        user.TwoFactorEnabled ? "Verificación en dos pasos activada." : "Verificación en dos pasos desactivada."));
+}).RequireAuthorization().RequireRateLimiting(RateLimits.TwoFactorSettings);
+
 // Inicio de sesión con Google (issue #75). El cliente solo manda el id_token; el correo y el
 // identificador salen del token una vez verificado en el servidor.
-app.MapPost("/auth/google", async (GoogleLoginRequest request, AppDbContext db, IGoogleTokenVerifier google) =>
+app.MapPost("/auth/google", async (GoogleLoginRequest request, AppDbContext db, IGoogleTokenVerifier google,
+    PasswordResetLimiter limiter, IPasswordResetMailer mailer, ILogger<Program> logger) =>
 {
     static IResult Error(string message, string code) =>
         Results.BadRequest(new LoginResponse { Success = false, Message = message, Code = code });
@@ -218,7 +404,12 @@ app.MapPost("/auth/google", async (GoogleLoginRequest request, AppDbContext db, 
 
     var user = await db.Users.FirstOrDefaultAsync(u => u.GoogleSubject == identity.Subject);
     if (user != null)
+    {
+        // Cuenta mixta con 2FA (issue #200): Google no se salta el código por correo.
+        if (user.TwoFactorEnabled)
+            return await TwoFactorChallengeAsync(user, request.Language, db, limiter, mailer, logger);
         return Results.Ok(LoggedIn(user, "Login correcto."));
+    }
 
     var email = identity.Email.Trim();
     user = await db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower());
@@ -243,7 +434,12 @@ app.MapPost("/auth/google", async (GoogleLoginRequest request, AppDbContext db, 
         // las sesiones abiertas. Puede poner otra con el código de recuperación.
         user.GoogleSubject = identity.Subject;
         user.PasswordHash = null;
+        user.TwoFactorEnabled = false;
         user.SessionVersion++;
+        var pendingTwoFactor = await db.PasswordResetCodes
+            .Where(c => c.UserId == user.Id && c.Purpose == PasswordResetRules.PurposeTwoFactorLogin)
+            .ToListAsync();
+        db.PasswordResetCodes.RemoveRange(pendingTwoFactor);
     }
     await db.SaveChangesAsync();
     if (!isNew) await WebSocketHandler.DisconnectUserAsync(user.Username);
@@ -303,7 +499,8 @@ app.MapPost("/password/forgot", async (ForgotPasswordRequest request, AppDbConte
     var now = DateTime.UtcNow;
 
     var oldRows = await db.PasswordResetCodes
-        .Where(c => c.EmailHash == emailHash || c.ExpiresAt < now - PasswordResetRules.KeepExpired)
+        .Where(c => (c.EmailHash == emailHash && c.Purpose == PasswordResetRules.PurposePasswordReset)
+                    || c.ExpiresAt < now - PasswordResetRules.KeepExpired)
         .ToListAsync();
     db.PasswordResetCodes.RemoveRange(oldRows);
 
@@ -312,6 +509,7 @@ app.MapPost("/password/forgot", async (ForgotPasswordRequest request, AppDbConte
     {
         EmailHash = emailHash,
         UserId = user?.Id,
+        Purpose = PasswordResetRules.PurposePasswordReset,
         CodeHash = PasswordResetRules.HashCode(code),
         CreatedAt = now,
         ExpiresAt = now + PasswordResetRules.Lifetime
@@ -362,7 +560,7 @@ app.MapPost("/password/reset", async (ResetPasswordRequest request, AppDbContext
 
     var emailHash = PasswordResetRules.HashEmail(email);
     var entry = await db.PasswordResetCodes
-        .Where(c => c.EmailHash == emailHash)
+        .Where(c => c.EmailHash == emailHash && c.Purpose == PasswordResetRules.PurposePasswordReset)
         .OrderByDescending(c => c.CreatedAt)
         .FirstOrDefaultAsync();
 
@@ -396,6 +594,10 @@ app.MapPost("/password/reset", async (ResetPasswordRequest request, AppDbContext
     user.PasswordHash = new PasswordHasher<User>().HashPassword(user, request.NewPassword);
     user.SessionVersion++; // cierra las sesiones abiertas en cualquier dispositivo (issue #326)
     entry.UsedAt = DateTime.UtcNow;
+    var pendingTwoFactor = await db.PasswordResetCodes
+        .Where(c => c.UserId == user.Id && c.Purpose == PasswordResetRules.PurposeTwoFactorLogin)
+        .ToListAsync();
+    db.PasswordResetCodes.RemoveRange(pendingTwoFactor);
     await db.SaveChangesAsync();
     await WebSocketHandler.DisconnectUserAsync(user.Username);
 
@@ -602,7 +804,8 @@ LoginResponse LoggedIn(User user, string message) => new()
     UserId = user.Id,
     Username = user.Username,
     Email = user.Email,
-    Token = SessionTokens.Create(user, builder.Configuration)
+    Token = SessionTokens.Create(user, builder.Configuration),
+    TwoFactorEnabled = user.TwoFactorEnabled
 };
 
 // Para las pruebas de integración (WebApplicationFactory).

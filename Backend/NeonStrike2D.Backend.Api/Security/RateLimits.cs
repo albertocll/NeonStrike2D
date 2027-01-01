@@ -7,8 +7,10 @@ namespace NeonStrike2D.Backend.Api.Security;
 // Límite de peticiones. Endpoints públicos, por IP: /login 5 por minuto, /register 3 por hora y
 // el resto 60 por minuto. Endpoints con sesión, por usuario (id del token): /match/result 10 por
 // minuto y el resto 120 por minuto. Recuperación de contraseña, por IP: /password/forgot 10 por
-// hora y /password/reset 20 por hora (y además por correo, ver PasswordResetLimiter). Al pasarse,
-// 429 con el código RATE_LIMITED.
+// hora y /password/reset 20 por hora (y además por correo, ver PasswordResetLimiter). Ajustes
+// de 2FA (PUT /me/two-factor, issue #200), por usuario: 5 por hora, porque confirma la
+// contraseña y no debe servir para adivinarla con un token robado. Al pasarse, 429 con el
+// código RATE_LIMITED.
 public static class RateLimits
 {
     public const string Login = "login";
@@ -18,6 +20,7 @@ public static class RateLimits
     public const string Public = "publico";
     public const string MatchResult = "partida";
     public const string Session = "sesion";
+    public const string TwoFactorSettings = "ajustes-2fa";
 
     public const string RejectedMessage = "Demasiados intentos. Espera un poco y vuelve a probar.";
 
@@ -39,6 +42,7 @@ public static class RateLimits
             options.AddPolicy(Public, context => Fixed(context, 60, TimeSpan.FromMinutes(1)));
             options.AddPolicy(MatchResult, context => PerUser(context, 10, TimeSpan.FromMinutes(1)));
             options.AddPolicy(Session, context => PerUser(context, 120, TimeSpan.FromMinutes(1)));
+            options.AddPolicy(TwoFactorSettings, context => PerUser(context, 5, TimeSpan.FromHours(1)));
         });
     }
 

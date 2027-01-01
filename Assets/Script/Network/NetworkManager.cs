@@ -294,6 +294,18 @@ public class NetworkManager : MonoBehaviour
         await ConnectAsync();
     }
 
+    // Tras activar/desactivar el 2FA (issue #200): el servidor revoca el token anterior y
+    // cierra el WebSocket, así que se guarda el nuevo y se reconecta si estaba abierto.
+    public async Task ApplyTokenChangeAsync(string token)
+    {
+        bool wasConnected = IsConnected;
+        SetUserData(UserId, Username, token);
+        if (!wasConnected) return;
+
+        await DisconnectAsync();
+        await ConnectAsync();
+    }
+
     // Olvida al usuario tras borrar su cuenta (issue #280).
     public void ClearUserData()
     {
