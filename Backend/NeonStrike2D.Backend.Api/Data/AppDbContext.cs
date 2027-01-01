@@ -15,6 +15,7 @@ public class AppDbContext : DbContext
     public DbSet<Friendship> Friendships => Set<Friendship>();
     public DbSet<PasswordResetCode> PasswordResetCodes => Set<PasswordResetCode>();
     public DbSet<UserSkin> UserSkins => Set<UserSkin>();
+    public DbSet<UserCharacterUpgrade> UserCharacterUpgrades => Set<UserCharacterUpgrade>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -86,6 +87,18 @@ public class AppDbContext : DbContext
             .HasOne(s => s.User)
             .WithMany()
             .HasForeignKey(s => s.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Mejoras de stats (issue #202): una fila por jugador, personaje y stat; se borran con la
+        // cuenta. El nivel es token de concurrencia, como el saldo de diamantes.
+        modelBuilder.Entity<UserCharacterUpgrade>().HasKey(r => new { r.UserId, r.Character, r.Stat });
+        modelBuilder.Entity<UserCharacterUpgrade>().Property(r => r.Character).HasMaxLength(32);
+        modelBuilder.Entity<UserCharacterUpgrade>().Property(r => r.Stat).HasMaxLength(16);
+        modelBuilder.Entity<UserCharacterUpgrade>().Property(r => r.Level).IsConcurrencyToken();
+        modelBuilder.Entity<UserCharacterUpgrade>()
+            .HasOne(r => r.User)
+            .WithMany()
+            .HasForeignKey(r => r.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

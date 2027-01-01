@@ -142,6 +142,30 @@ public class ApiManager : MonoBehaviour
         return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<UnlockSkinResponse>(result);
     }
 
+    // MEJORAS DE STATS (issue #202): catálogo con niveles del jugador y saldo. null si no hay
+    // sesión o falla la red.
+    public async Task<UpgradesResponse> GetUpgradesAsync()
+    {
+        if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token)) return null;
+        var result = await GetAsync("/shop/upgrades", NetworkManager.Instance.Token);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<UpgradesResponse>(result);
+    }
+
+    // COMPRAR MEJORA (issue #202): el cliente manda personaje, stat y el nivel que veía; el precio
+    // lo pone el servidor y si el nivel ya cambió no cobra. null si falla la red.
+    public async Task<BuyUpgradeResponse> BuyUpgradeAsync(string character, string stat, int expectedLevel)
+    {
+        if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token)) return null;
+        var body = JsonUtility.ToJson(new BuyUpgradeRequest
+        {
+            character = character,
+            stat = stat,
+            expectedLevel = expectedLevel
+        });
+        var result = await PostAsync("/shop/upgrades/buy", body, NetworkManager.Instance.Token);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<BuyUpgradeResponse>(result);
+    }
+
     // AMIGOS
     public async Task<string> SendFriendRequestAsync(string username)
     {
@@ -250,3 +274,8 @@ public class ApiManager : MonoBehaviour
 [Serializable] public class ShopSkinDto { public string id; public string character; public int price; public bool owned; }
 [Serializable] public class UnlockSkinRequest { public string skinId; }
 [Serializable] public class UnlockSkinResponse { public bool success; public string message; public string code; public string skinId; public int diamonds; }
+// Mejoras de stats (issue #202). nextCost es 0 cuando la mejora está al tope.
+[Serializable] public class UpgradesResponse { public int diamonds; public UpgradeDto[] upgrades; }
+[Serializable] public class UpgradeDto { public string character; public string stat; public int level; public int maxLevel; public int percentPerLevel; public int nextCost; }
+[Serializable] public class BuyUpgradeRequest { public string character; public string stat; public int expectedLevel; }
+[Serializable] public class BuyUpgradeResponse { public bool success; public string message; public string code; public string character; public string stat; public int level; public int diamonds; public int nextCost; }

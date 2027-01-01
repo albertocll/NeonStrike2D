@@ -31,6 +31,10 @@ public class WeaponController : MonoBehaviour
     private bool tripleShotActive;
     private float tripleShotSpreadAngle;
 
+    // Mejora de daño comprada con diamantes (issue #202): multiplicador sobre el daño base.
+    private float damageMultiplier = 1f;
+    private readonly DamageAccumulator damageAccumulator = new();
+
     private void Awake()
     {
         ownerCollider = GetComponent<Collider2D>();
@@ -87,6 +91,9 @@ public class WeaponController : MonoBehaviour
 
         SFXManager.Instance?.PlayPlayerShoot();
 
+        // Daño mejorado (issue #202): la fracción se acumula hasta sumar una bala entera de +1.
+        bullet.damage += damageAccumulator.ExtraFor(bullet.damage, damageMultiplier);
+
         if (heavyWeaponActive)
             bullet.damage += heavyWeaponDamageBonus;
     }
@@ -121,6 +128,9 @@ public class WeaponController : MonoBehaviour
         if (sprite != null) bulletSprite = sprite;
         bulletScale = scale;
     }
+
+    // Multiplicador de daño de las mejoras con diamantes (issue #202). 1 = sin mejora.
+    public void SetDamageMultiplier(float multiplier) => damageMultiplier = Mathf.Max(1f, multiplier);
 
     public void SetHeavyWeapon(bool active, float fireRateMultiplier, int damageBonus)
     {

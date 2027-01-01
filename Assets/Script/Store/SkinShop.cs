@@ -50,6 +50,13 @@ public static class SkinShop
         Changed?.Invoke();
     }
 
+    // Saldo compartido con las mejoras de stats (issue #202): comprar allí se refleja aquí.
+    public static void SetDiamonds(int diamonds)
+    {
+        Diamonds = diamonds;
+        Changed?.Invoke();
+    }
+
     // Skins de un personaje, en el orden que las da el servidor.
     public static ShopSkinDto[] SkinsFor(string character) =>
         Catalog?.skins?.Where(s => string.Equals(s.character, character, StringComparison.OrdinalIgnoreCase)).ToArray() ?? Array.Empty<ShopSkinDto>();
@@ -68,6 +75,7 @@ public static class SkinShop
 
         // El servidor manda: cobra los diamantes y marca la skin como comprada.
         Diamonds = response.diamonds;
+        CharacterUpgrades.SetDiamonds(response.diamonds);
         var skin = Catalog?.skins?.FirstOrDefault(s => s.id == skinId);
         if (skin != null) skin.owned = true;
         Changed?.Invoke();

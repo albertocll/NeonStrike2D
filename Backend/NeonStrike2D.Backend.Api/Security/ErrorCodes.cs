@@ -40,4 +40,10 @@ public static class ErrorCodes
     public const string SkinNotFound = "SKIN_NOT_FOUND";
     public const string SkinAlreadyOwned = "SKIN_ALREADY_OWNED";
     public const string NotEnoughDiamonds = "NOT_ENOUGH_DIAMONDS";
+
+    // Mejoras de stats con diamantes (issue #202).
+    public const string CharacterNotFound = "CHARACTER_NOT_FOUND";
+    public const string UpgradeNotFound = "UPGRADE_NOT_FOUND";
+    public const string UpgradeMaxed = "UPGRADE_MAXED";
+    public const string UpgradeOutdated = "UPGRADE_OUTDATED";
 }
