@@ -42,4 +42,4 @@ Registro de decisiones del proyecto. Cada decisión indica qué se decidió, por
 
 **Decisión:** este bloque toca únicamente `README.md`, `web/` y `docs/`. No se toca código del juego, ni la licencia, ni la configuración de Netlify, ni ningún despliegue.
 
-**Motivo:** los puntos de la v1.0.3 (generar el AAB, música por zona, jefes/crescendos con licencias, recuperación de contraseña por código de 6 dígitos y los 8 issues abiertos de UI) son trabajo de desarrollo y quedan fuera. La PR de este bloque no se fusiona hasta que Alberto la revise y pruebe el juego, como marca la regla del repo.
+**Motivo:** los puntos de la v1.0.3 (generar el AAB, música por zona, jefes/crescendos con licencias, recuperación de contraseña por código de 6 dígitos y los 8 issues abiertos de UI) son trabajo de desarrollo y quedan fuera. Actualización 01/01/2027: la 1.0.4 ya está en la rama principal, pero el juego sigue en prueba cerrada y no publicado para todo el mundo; falta subir su AAB a la prueba y crear el producto `version_completa` (2,99 €) en Google Play. La PR de este bloque no se fusiona hasta que Alberto la revise y pruebe el juego, como marca la regla del repo.
