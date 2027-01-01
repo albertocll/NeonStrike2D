@@ -4,6 +4,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NeonStrike2D.Backend.Api.Data;
 using NeonStrike2D.Backend.Api.Security;
@@ -22,6 +23,7 @@ public static class WebSocketHandler
     private static readonly ConcurrentDictionary<string, WebSocket> Connections = new();
     // Conexiones con token válido: su nombre sale del token, no de los mensajes.
     private static readonly ConcurrentDictionary<string, string> AuthenticatedNames = new();
+    private static readonly ConcurrentDictionary<string, int> AuthenticatedIds = new();
     private static readonly ConcurrentDictionary<string, string> UsernameToId = new();
     private static readonly ConcurrentDictionary<string, List<string>> Rooms = new();
     private static readonly ConcurrentDictionary<string, Dictionary<string, string>> RoomReady = new();
@@ -42,7 +44,7 @@ public static class WebSocketHandler
             return;
         }
 
-        var (status, username) = await AuthenticateAsync(context);
+        var (status, username, userId) = await AuthenticateAsync(context);
         bool requireAuth = context.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>(RequireAuthSetting);
         if (status == TokenStatus.Invalid || (status == TokenStatus.Missing && requireAuth))
         {
@@ -53,8 +55,13 @@ public static class WebSocketHandler
         var ws = await context.WebSockets.AcceptWebSocketAsync();
         var connectionId = Guid.NewGuid().ToString();
         Connections[connectionId] = ws;
-        if (username != null)
+        if (username != null && userId != null)
+        {
             AuthenticatedNames[connectionId] = username;
+            AuthenticatedIds[connectionId] = userId.Value;
+        }
+        var scopeFactory = context.RequestServices.GetRequiredService<IServiceScopeFactory>();
+        var chatLimiter = context.RequestServices.GetRequiredService<ChatRateLimiter>();
 
         try
         {
@@ -71,7 +78,7 @@ public static class WebSocketHandler
                 }
 
                 var raw = Encoding.UTF8.GetString(buffer, 0, result.Count);
-                await ProcessMessage(connectionId, raw);
+                await ProcessMessage(connectionId, raw, scopeFactory, chatLimiter);
             }
         }
         // Conexión cortada sin cierre (app cerrada, sin red...): se limpia igual.
@@ -83,12 +90,13 @@ public static class WebSocketHandler
             await HandleDisconnect(connectionId);
             Connections.TryRemove(connectionId, out _);
             AuthenticatedNames.TryRemove(connectionId, out _);
+            AuthenticatedIds.TryRemove(connectionId, out _);
         }
     }
 
     // El cliente 1.0.1 manda el JWT del login en la cabecera Authorization (o en ?access_token=).
     // El nombre del jugador se toma de la base de datos: un token de una cuenta borrada no vale.
-    private static async Task<(TokenStatus Status, string? Username)> AuthenticateAsync(HttpContext context)
+    private static async Task<(TokenStatus Status, string? Username, int? UserId)> AuthenticateAsync(HttpContext context)
     {
         string? token = null;
         var header = context.Request.Headers.Authorization.ToString();
@@ -97,7 +105,7 @@ public static class WebSocketHandler
         else if (context.Request.Query.TryGetValue("access_token", out var queryToken))
             token = queryToken.ToString();
 
-        if (string.IsNullOrEmpty(token)) return (TokenStatus.Missing, null);
+        if (string.IsNullOrEmpty(token)) return (TokenStatus.Missing, null, null);
 
         try
         {
@@ -106,15 +114,18 @@ public static class WebSocketHandler
             var principal = new JwtSecurityTokenHandler().ValidateToken(token, options.TokenValidationParameters, out _);
             var db = context.RequestServices.GetRequiredService<AppDbContext>();
             var username = await SessionTokens.CurrentUsernameAsync(principal, db);
-            return username == null ? (TokenStatus.Invalid, null) : (TokenStatus.Valid, username);
+            int? userId = int.TryParse(principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id) ? id : null;
+            return username == null || userId == null
+                ? (TokenStatus.Invalid, null, null)
+                : (TokenStatus.Valid, username, userId);
         }
         catch (Exception)
         {
-            return (TokenStatus.Invalid, null);
+            return (TokenStatus.Invalid, null, null);
         }
     }
 
-    private static async Task ProcessMessage(string connectionId, string raw)
+    private static async Task ProcessMessage(string connectionId, string raw, IServiceScopeFactory scopeFactory, ChatRateLimiter chatLimiter)
     {
         try
         {
@@ -137,7 +148,7 @@ public static class WebSocketHandler
                     await OnPlayerReady(connectionId, args[0], args[1], args[2]);
                     break;
                 case "SendInvite":
-                    await OnSendInvite(connectionId, args[0], args[1]);
+                    await OnSendInvite(connectionId, args[0], args[1], scopeFactory);
                     break;
                 case "AcceptInvite":
                     await OnJoinRoom(connectionId, args[1], args[0], args.Length > 2 ? args[2] : "Violet");
@@ -148,8 +159,11 @@ public static class WebSocketHandler
                 case "SendGameState":
                     await OnSendGameState(connectionId, args[0], args[1]);
                     break;
+                case "SendChatMessage":
+                    await OnSendChatMessage(connectionId, args[0], args[1], scopeFactory, chatLimiter);
+                    break;
                 case "SendFriendRequest":
-                    await OnSendFriendRequest(connectionId, args[0], args[1]);
+                    await OnSendFriendRequest(connectionId, args[1], scopeFactory);
                     break;
                 case "LevelComplete":
                     await OnLevelComplete(connectionId, args[0], args[1]);
@@ -260,7 +274,7 @@ public static class WebSocketHandler
         }
     }
 
-    private static async Task OnSendInvite(string connectionId, string claimedFrom, string toUsername)
+    private static async Task OnSendInvite(string connectionId, string claimedFrom, string toUsername, IServiceScopeFactory scopeFactory)
     {
         var fromUsername = NameOf(connectionId, claimedFrom);
 
@@ -268,6 +282,22 @@ public static class WebSocketHandler
         {
             await Send(connectionId, new { type = "InviteError", message = "El jugador no está conectado.", code = ErrorCodes.PlayerOffline });
             return;
+        }
+
+        // Un bloqueo corta también las invitaciones (issue #209), con el mismo error que si
+        // el jugador no estuviera conectado, para no avisar a quien fue bloqueado.
+        if (AuthenticatedIds.TryGetValue(connectionId, out var senderId))
+        {
+            using var scope = scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            bool blocked = await db.UserBlocks.AnyAsync(b =>
+                (b.BlockerId == senderId && b.Blocked.Username == toUsername) ||
+                (b.BlockedId == senderId && b.Blocker.Username == toUsername));
+            if (blocked)
+            {
+                await Send(connectionId, new { type = "InviteError", message = "El jugador no está conectado.", code = ErrorCodes.PlayerOffline });
+                return;
+            }
         }
 
         RemoveOldInvites();
@@ -338,11 +368,91 @@ public static class WebSocketHandler
             await SendToRoom(roomId, new { type = "LevelStart", scene = level.Scene });
     }
 
-    private static async Task OnSendFriendRequest(string connectionId, string claimedFrom, string toUsername)
+    // Aviso de solicitud de amistad (la solicitud en sí ya se creó por HTTP con sesión).
+    // Solo con token, como el chat: el remitente sale del token, nunca del nombre que dice
+    // el mensaje, y un bloqueo en cualquier sentido corta el aviso (issue #209). Todos los
+    // fallos dan el mismo error genérico que si el jugador no estuviera conectado, para no
+    // avisar a quien fue bloqueado ni confirmar si el destinatario existe.
+    private static async Task OnSendFriendRequest(string connectionId, string toUsername, IServiceScopeFactory scopeFactory)
     {
-        var fromUsername = NameOf(connectionId, claimedFrom);
-        if (UsernameToId.TryGetValue(toUsername, out var targetId))
-            await Send(targetId, new { type = "FriendRequestReceived", fromUsername });
+        if (!AuthenticatedIds.TryGetValue(connectionId, out var senderId)
+            || !AuthenticatedNames.TryGetValue(connectionId, out var fromUsername))
+        {
+            await Send(connectionId, new { type = "FriendRequestError", message = "El jugador no está conectado.", code = ErrorCodes.PlayerOffline });
+            return;
+        }
+
+        using var scope = scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var recipient = await db.Users.FirstOrDefaultAsync(u => u.Username == toUsername);
+        bool blocked = recipient != null && await db.UserBlocks.AnyAsync(b =>
+            (b.BlockerId == senderId && b.BlockedId == recipient.Id) ||
+            (b.BlockerId == recipient.Id && b.BlockedId == senderId));
+        if (recipient == null || recipient.Id == senderId || blocked)
+        {
+            await Send(connectionId, new { type = "FriendRequestError", message = "El jugador no está conectado.", code = ErrorCodes.PlayerOffline });
+            return;
+        }
+
+        // Solo recibe una conexión con token de ese jugador, no una que solo dice llamarse así.
+        if (!UsernameToId.TryGetValue(recipient.Username, out var targetId)
+            || !AuthenticatedIds.TryGetValue(targetId, out var targetUserId) || targetUserId != recipient.Id)
+        {
+            await Send(connectionId, new { type = "FriendRequestError", message = "El jugador no está conectado.", code = ErrorCodes.PlayerOffline });
+            return;
+        }
+
+        await Send(targetId, new { type = "FriendRequestReceived", fromUsername });
+    }
+
+
+    // Chat 1 a 1 entre amigos (issues #67 y #209). Solo con token: el remitente sale del token,
+    // nunca del mensaje. El servidor comprueba amistad aceptada y que no haya bloqueo en ningún
+    // sentido, limita longitud y velocidad, y no guarda el mensaje en ningún sitio.
+    private static async Task OnSendChatMessage(string connectionId, string toUsername, string message,
+        IServiceScopeFactory scopeFactory, ChatRateLimiter chatLimiter)
+    {
+        if (!AuthenticatedIds.TryGetValue(connectionId, out var senderId)
+            || !AuthenticatedNames.TryGetValue(connectionId, out var fromUsername))
+        {
+            await Send(connectionId, new { type = "ChatError", code = ErrorCodes.ChatLoginRequired, message = "Inicia sesión para usar el chat." });
+            return;
+        }
+
+        var clean = ChatRules.Clean(message, int.MaxValue);
+        if (clean == null) return;
+        if (clean.Length > ChatRules.MaxMessageLength)
+        {
+            await Send(connectionId, new { type = "ChatError", code = ErrorCodes.ChatTooLong, message = $"El mensaje es demasiado largo (máximo {ChatRules.MaxMessageLength} caracteres)." });
+            return;
+        }
+        if (!chatLimiter.TryAcquire(senderId))
+        {
+            await Send(connectionId, new { type = "ChatError", code = ErrorCodes.ChatRateLimited, message = "Vas demasiado rápido. Espera unos segundos." });
+            return;
+        }
+
+        using var scope = scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var (recipient, errorCode) = await ChatRules.CheckCanMessageAsync(db, senderId, toUsername);
+        if (recipient == null)
+        {
+            // Mismo error si no son amigos o si hay un bloqueo: no se avisa a quien fue bloqueado.
+            await Send(connectionId, new { type = "ChatError", code = errorCode, message = "No puedes escribir a este jugador." });
+            return;
+        }
+
+        // Solo recibe una conexión con token de ese jugador, no una que solo dice llamarse así.
+        if (!UsernameToId.TryGetValue(recipient.Username, out var targetId)
+            || !AuthenticatedIds.TryGetValue(targetId, out var targetUserId) || targetUserId != recipient.Id)
+        {
+            await Send(connectionId, new { type = "ChatError", code = ErrorCodes.PlayerOffline, message = "El jugador no está conectado." });
+            return;
+        }
+
+        var timestamp = DateTime.UtcNow.ToString("o");
+        await Send(targetId, new { type = "ChatMessageReceived", fromUsername, message = clean, timestamp });
+        await Send(connectionId, new { type = "ChatMessageSent", toUsername = recipient.Username, message = clean, timestamp });
     }
 
     private static async Task HandleDisconnect(string connectionId)

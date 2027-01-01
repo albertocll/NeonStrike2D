@@ -158,6 +158,34 @@ public class ApiManager : MonoBehaviour
         return await GetAsync("/friends/online", NetworkManager.Instance.Token);
     }
 
+    // CHAT: BLOQUEOS Y REPORTES (issue #209). El reportado no recibe ningún aviso.
+    public async Task<bool> BlockUserAsync(string username)
+    {
+        var result = await PostAsync($"/chat/block/{Uri.EscapeDataString(username)}", "{}", NetworkManager.Instance.Token);
+        return !string.IsNullOrEmpty(result) && JsonUtility.FromJson<ModerationResponse>(result).success;
+    }
+
+    public async Task<bool> UnblockUserAsync(string username)
+    {
+        var result = await SendAsync("DELETE", $"/chat/block/{Uri.EscapeDataString(username)}", "{}", NetworkManager.Instance.Token);
+        return !string.IsNullOrEmpty(result) && JsonUtility.FromJson<ModerationResponse>(result).success;
+    }
+
+    public async Task<string[]> GetBlockedAsync()
+    {
+        if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token)) return null;
+        var result = await GetAsync("/chat/blocks", NetworkManager.Instance.Token);
+        if (string.IsNullOrEmpty(result)) return null;
+        return JsonUtility.FromJson<OnlineFriendsResponse>("{\"items\":" + result + "}").items;
+    }
+
+    public async Task<bool> ReportUserAsync(string username, string reason)
+    {
+        var body = JsonUtility.ToJson(new ChatReportRequest { reason = reason });
+        var result = await PostAsync($"/chat/report/{Uri.EscapeDataString(username)}", body, NetworkManager.Instance.Token);
+        return !string.IsNullOrEmpty(result) && JsonUtility.FromJson<ModerationResponse>(result).success;
+    }
+
     // HTTP POST
     private Task<string> PostAsync(string endpoint, string json, string token = null) =>
         SendAsync("POST", endpoint, json, token);
@@ -249,4 +277,6 @@ public class ApiManager : MonoBehaviour
 [Serializable] public class ShopSkinsResponse { public int diamonds; public ShopSkinDto[] skins; }
 [Serializable] public class ShopSkinDto { public string id; public string character; public int price; public bool owned; }
 [Serializable] public class UnlockSkinRequest { public string skinId; }
+[Serializable] public class ChatReportRequest { public string reason; public string details; }
+[Serializable] public class ModerationResponse { public bool success; public string message; public string code; }
 [Serializable] public class UnlockSkinResponse { public bool success; public string message; public string code; public string skinId; public int diamonds; }

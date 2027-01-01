@@ -10,6 +10,8 @@ public class LegalLinks : MonoBehaviour
 {
     public const string PrivacyUrl = "https://neonstrike-game.netlify.app/politica-privacidad.html";
     public const string TermsUrl = "https://neonstrike-game.netlify.app/terminos-uso.html";
+    // Normas del chat y moderación (issue #209), enlazadas desde el propio panel de chat.
+    public const string ChatPolicyUrl = "https://neonstrike-game.netlify.app/politica-chat.html";
 
     private const string KeyPrivacy = "options.privacy";
     private const string KeyTerms = "options.terms";

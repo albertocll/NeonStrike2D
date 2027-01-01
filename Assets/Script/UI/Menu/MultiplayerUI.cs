@@ -33,6 +33,10 @@ public class MultiplayerUI : MonoBehaviour
     private string _pendingFromUsername;
     private string _pendingFriendRequestFrom;
     private System.Threading.CancellationTokenSource _refreshCts;
+    private ChatUI _chat;
+    // Distintivos de mensajes sin leer por amigo (issue #67), recreados con cada lista.
+    private readonly System.Collections.Generic.Dictionary<string, (GameObject badge, TMP_Text count)> _unreadBadges =
+        new System.Collections.Generic.Dictionary<string, (GameObject, TMP_Text)>();
 
     private void Start()
     {
@@ -42,6 +46,26 @@ public class MultiplayerUI : MonoBehaviour
         buttonDecline.onClick.AddListener(OnDeclineClicked);
         buttonAcceptFriend.onClick.AddListener(OnAcceptFriendClicked);
         buttonDeclineFriend.onClick.AddListener(OnDeclineFriendClicked);
+
+        // Panel de chat creado por código (issue #67), sin tocar la escena.
+        _chat = gameObject.GetComponent<ChatUI>() ?? gameObject.AddComponent<ChatUI>();
+        _chat.Init(buttonSendInvite);
+        ChatSessionStore.Changed += OnChatStoreChanged;
+    }
+
+    private void OnDestroy()
+    {
+        ChatSessionStore.Changed -= OnChatStoreChanged;
+    }
+
+    private void OnChatStoreChanged(string username) => RefreshUnreadBadge(username);
+
+    private void RefreshUnreadBadge(string username)
+    {
+        if (!_unreadBadges.TryGetValue(username, out var badge) || badge.badge == null) return;
+        int unread = ChatSessionStore.Unread(username);
+        badge.badge.SetActive(unread > 0);
+        badge.count.text = unread > 9 ? "9+" : unread.ToString();
     }
 
     private void OnEnable()
@@ -84,6 +108,7 @@ public class MultiplayerUI : MonoBehaviour
     {
         if (ApiManager.Instance == null || NetworkManager.Instance.IsGuest) return;
 
+        _unreadBadges.Clear();
         foreach (Transform child in friendListContent)
         {
             if (child.gameObject != textNoFriends.gameObject)
@@ -120,6 +145,32 @@ public class MultiplayerUI : MonoBehaviour
                     GameData.IsHost = true;
                     await NetworkManager.Instance.SendInviteAsync(captured);
                 });
+
+                // Botón de chat junto al de desafiar, con distintivo de sin leer (issue #67).
+                if (nameText != null)
+                    ((RectTransform)nameText.transform).sizeDelta = new Vector2(170f, 50f);
+                var chatButton = MenuUiFactory.CloneButton(btn, row.transform, "ButtonChat", "chat.open",
+                    new Vector2(120f, 40f), 26f, () => { if (_chat == null) { _chat = gameObject.AddComponent<ChatUI>(); _chat.Init(buttonSendInvite); } _chat.OpenChatWith(captured); });
+                var badge = new GameObject("UnreadBadge", typeof(RectTransform));
+                var badgeRect = (RectTransform)badge.transform;
+                badgeRect.SetParent(chatButton.transform, false);
+                badgeRect.anchorMin = badgeRect.anchorMax = new Vector2(1f, 1f);
+                badgeRect.pivot = new Vector2(0.5f, 0.5f);
+                badgeRect.anchoredPosition = Vector2.zero;
+                badgeRect.sizeDelta = new Vector2(38f, 38f);
+                badge.AddComponent<Image>().color = new Color(1f, 0.15f, 0.55f, 1f);
+                var count = new GameObject("Count", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
+                count.transform.SetParent(badge.transform, false);
+                var settings = Resources.Load<NumberFontSettings>(NumberFontSettings.ResourcePath);
+                if (settings != null && settings.NumberFont != null) count.font = settings.NumberFont;
+                count.fontSize = 24f;
+                count.enableAutoSizing = false;
+                count.alignment = TextAlignmentOptions.Center;
+                count.color = Color.white;
+                count.raycastTarget = false;
+                MenuUiFactory.Stretch(count.rectTransform);
+                _unreadBadges[captured] = (badge, count);
+                RefreshUnreadBadge(captured);
             }
         }
     }

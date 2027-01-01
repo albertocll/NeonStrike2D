@@ -32,6 +32,9 @@ public class NetworkManager : MonoBehaviour
     public event Action<string, string> OnInviteError;
     public event Action OnInviteDeclined;
     public event Action<string> OnFriendRequestReceived;
+    public event Action<string, string, string> OnChatMessageReceived;
+    public event Action<string, string, string> OnChatMessageSent;
+    public event Action<string, string> OnChatError;
 
     private void Awake()
     {
@@ -68,6 +71,7 @@ public class NetworkManager : MonoBehaviour
         Username = null;
         Token = null;
         IsGuest = false;
+        ChatSessionStore.ClearAll();
         await DisconnectAsync();
     }
 
@@ -190,6 +194,24 @@ public class NetworkManager : MonoBehaviour
                     OnInviteDeclined?.Invoke();
                     break;
 
+                case "ChatMessageReceived":
+                    var cm = JsonUtility.FromJson<WsChatMessage>(raw);
+                    // Se guarda en memoria de la sesión aunque el panel esté cerrado (sin leer).
+                    ChatSessionStore.AddIncoming(cm.fromUsername, cm.message, false);
+                    OnChatMessageReceived?.Invoke(cm.fromUsername, cm.message, cm.timestamp);
+                    break;
+
+                case "ChatMessageSent":
+                    var cs = JsonUtility.FromJson<WsChatSent>(raw);
+                    ChatSessionStore.AddOwn(cs.toUsername, cs.message);
+                    OnChatMessageSent?.Invoke(cs.toUsername, cs.message, cs.timestamp);
+                    break;
+
+                case "ChatError":
+                    var ce = JsonUtility.FromJson<WsChatError>(raw);
+                    OnChatError?.Invoke(ce.code, ce.message);
+                    break;
+
                 case "FriendRequestReceived":
                     var fr = JsonUtility.FromJson<WsFriendRequest>(raw);
                     OnFriendRequestReceived?.Invoke(fr.fromUsername);
@@ -276,6 +298,16 @@ public class NetworkManager : MonoBehaviour
         await Task.CompletedTask;
     }
 
+    // Chat 1 a 1 con un amigo online (issue #67). El servidor comprueba amistad y bloqueo;
+    // el mensaje propio se pinta al llegar la confirmación ChatMessageSent.
+    public async Task SendChatMessageAsync(string toUsername, string message)
+    {
+        string clean = ChatClientRules.Clean(message);
+        if (clean == null || string.IsNullOrEmpty(toUsername)) return;
+        SendMessage("SendChatMessage", toUsername, clean);
+        await Task.CompletedTask;
+    }
+
     public async Task DisconnectAsync()
     {
         if (_ws != null && _ws.State == WebSocketState.Open)
@@ -301,6 +333,7 @@ public class NetworkManager : MonoBehaviour
         Username = null;
         Token = null;
         IsGuest = false;
+        ChatSessionStore.ClearAll();
     }
 
     private void OnDestroy()
@@ -322,3 +355,6 @@ public class NetworkManager : MonoBehaviour
 [Serializable] public class WsInviteWaiting { public string type; public string roomId; }
 [Serializable] public class WsInviteError { public string type; public string message; public string code; }
 [Serializable] public class WsFriendRequest { public string type; public string fromUsername; }
+[Serializable] public class WsChatMessage { public string type; public string fromUsername; public string message; public string timestamp; }
+[Serializable] public class WsChatSent { public string type; public string toUsername; public string message; public string timestamp; }
+[Serializable] public class WsChatError { public string type; public string message; public string code; }

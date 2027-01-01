@@ -36,6 +36,14 @@ public static class ErrorCodes
     public const string GoogleOtherAccount = "GOOGLE_OTHER_ACCOUNT";
     public const string UseGoogle = "USE_GOOGLE";
 
+    // Chat entre amigos y moderación (issues #67 y #209). CHAT_NOT_ALLOWED no distingue entre
+    // no ser amigos y estar bloqueado, para no avisar a quien ha sido bloqueado.
+    public const string ChatNotAllowed = "CHAT_NOT_ALLOWED";
+    public const string ChatTooLong = "CHAT_TOO_LONG";
+    public const string ChatRateLimited = "CHAT_RATE_LIMITED";
+    public const string ChatLoginRequired = "CHAT_LOGIN_REQUIRED";
+    public const string ReportReasonInvalid = "REPORT_REASON_INVALID";
+
     // Tienda de skins (issue #115).
     public const string SkinNotFound = "SKIN_NOT_FOUND";
     public const string SkinAlreadyOwned = "SKIN_ALREADY_OWNED";

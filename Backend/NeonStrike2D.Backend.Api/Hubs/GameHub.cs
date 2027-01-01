@@ -2,6 +2,11 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace NeonStrike2D.Backend.Api.Hubs;
 
+// Hub heredado, SIN mapear en Program.cs a propósito: el cliente usa el WebSocket /ws
+// (WebSocketHandler) y estos métodos se fían del nombre que dice el mensaje, sin identidad
+// del token ni chequeo de bloqueos. Exponerlo permitiría suplantar a otro jugador e
+// interceptar su chat (issues #67/#209). El chat entre amigos vive solo en /ws; si algún
+// día se mapea este hub, antes hay que atar cada método al token y comprobar bloqueos.
 public class GameHub : Hub
 {
     private static readonly Dictionary<string, List<string>> Rooms = new();
