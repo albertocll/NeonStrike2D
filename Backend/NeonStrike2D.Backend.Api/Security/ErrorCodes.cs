@@ -36,6 +36,9 @@ public static class ErrorCodes
     public const string GoogleOtherAccount = "GOOGLE_OTHER_ACCOUNT";
     public const string UseGoogle = "USE_GOOGLE";
 
+    // Perfil editable (issue #110).
+    public const string InvalidAvatar = "INVALID_AVATAR";
+
     // Tienda de skins (issue #115).
     public const string SkinNotFound = "SKIN_NOT_FOUND";
     public const string SkinAlreadyOwned = "SKIN_ALREADY_OWNED";

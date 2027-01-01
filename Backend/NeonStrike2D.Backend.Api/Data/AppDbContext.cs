@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NeonStrike2D.Backend.Api.Models;
+using NeonStrike2D.Backend.Api.Security;
 
 namespace NeonStrike2D.Backend.Api.Data;
 
@@ -20,6 +21,9 @@ public class AppDbContext : DbContext
     {
         // Una cuenta de Google, un solo usuario (issue #75). Admite nulos.
         modelBuilder.Entity<User>().HasIndex(u => u.GoogleSubject).IsUnique();
+
+        // Avatar del perfil (issue #110): id corto del catálogo, con el de serie por defecto.
+        modelBuilder.Entity<User>().Property(u => u.AvatarId).HasMaxLength(32).HasDefaultValue(AvatarCatalog.Default);
 
         // Dos cambios de saldo a la vez no se pisan (issue #201).
         modelBuilder.Entity<User>().Property(u => u.Diamonds).IsConcurrencyToken();

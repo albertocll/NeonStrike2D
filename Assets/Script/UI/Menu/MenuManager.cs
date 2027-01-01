@@ -23,6 +23,10 @@ public class MenuManager : MonoBehaviour
 
         LoginUI.DeleteLegacyPassword();
         _restoreSession = LoginUI.TryRestoreSessionAsync();
+
+        // Perfil editable (issue #110): acceso y panel creados por código, sin tocar la escena.
+        if (!TryGetComponent(out ProfileUI profile)) profile = gameObject.AddComponent<ProfileUI>();
+        profile.Build(this, mainContent);
     }
 
     private static bool HasSession =>
