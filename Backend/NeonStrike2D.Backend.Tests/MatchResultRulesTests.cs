@@ -38,4 +38,30 @@ public class MatchResultRulesTests
     {
         Assert.Equal(expected, MatchResultRules.IsValid(wave, score));
     }
+
+    [Fact]
+    public void TopeEnemigos_SumaDosPorSegundoDePartida()
+    {
+        // Oleada 10: (3+...+12 + 1 jefe) * 2 = 152 de base, más 2 enemigos por segundo.
+        Assert.Equal(152, MatchResultRules.MaxEnemiesFor(10, 0));
+        Assert.Equal(152 + 2 * 3600, MatchResultRules.MaxEnemiesFor(10, 3600));
+    }
+
+    [Fact]
+    public void IsValid_PeleaLargaContraInvocadores_SeAcepta()
+    {
+        // Una hora en la oleada 10 contra Hivemind (5 cada 3,5 s, unos 1,43/s) da unos
+        // 5.143 invocados más los de la oleada: legítimo aunque pase de largo la base
+        // por oleada (152), así que no se pierde la partida por el estadístico.
+        Assert.True(MatchResultRules.IsValid(10, 50000, 5200, 3600, 0));
+    }
+
+    [Fact]
+    public void IsValid_EnemigosImposibles_SeRechaza()
+    {
+        // Ni con el término de duración: en 60 s el tope de la oleada 10 es 152 + 120 = 272.
+        Assert.True(MatchResultRules.IsValid(10, 50000, 272, 60, 0));
+        Assert.False(MatchResultRules.IsValid(10, 50000, 273, 60, 0));
+        Assert.False(MatchResultRules.IsValid(10, 50000, 100000, 60, 0));
+    }
 }
