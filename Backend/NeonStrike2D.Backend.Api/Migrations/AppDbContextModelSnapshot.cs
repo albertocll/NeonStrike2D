@@ -59,6 +59,15 @@ namespace NeonStrike2D.Backend.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("CollectiblesCollected")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EnemiesKilled")
+                        .HasColumnType("integer");
+
                     b.Property<int>("GameSessionId")
                         .HasColumnType("integer");
 

@@ -38,6 +38,10 @@ public class Collectible : MonoBehaviour
         if (player == null || picked) return;
         picked = true;
 
+        var pickerHealth = player.GetComponent<PlayerHealth>();
+        if (pickerHealth == null || !pickerHealth.IsRemoteProxy)
+            RunState.RegisterCollectible();
+
         Debug.Log($"[Collectible] Recogido por {player.name}, tipo: {type}");
 
         if (type == CollectibleType.Score)

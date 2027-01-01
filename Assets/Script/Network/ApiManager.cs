@@ -102,13 +102,17 @@ public class ApiManager : MonoBehaviour
     }
 
     // GUARDAR RESULTADO: devuelve los diamantes ganados y el saldo (issue #201), o null si no llega respuesta.
-    public async Task<MatchResultResponse> SaveMatchResultAsync(int userId, int bestWave, int score = 0)
+    public async Task<MatchResultResponse> SaveMatchResultAsync(int userId, int bestWave, int score = 0,
+        int enemiesKilled = 0, int durationSeconds = 0, int collectiblesCollected = 0)
     {
         var body = JsonUtility.ToJson(new MatchResultRequest
         {
             userId = userId,
             bestWave = bestWave,
-            score = score
+            score = score,
+            enemiesKilled = enemiesKilled,
+            durationSeconds = durationSeconds,
+            collectiblesCollected = collectiblesCollected
         });
         var result = await PostAsync("/match/result", body, NetworkManager.Instance.Token);
         return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<MatchResultResponse>(result);
@@ -140,6 +144,15 @@ public class ApiManager : MonoBehaviour
         var body = JsonUtility.ToJson(new UnlockSkinRequest { skinId = skinId });
         var result = await PostAsync("/shop/skins/unlock", body, NetworkManager.Instance.Token);
         return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<UnlockSkinResponse>(result);
+    }
+
+    // ESTADÍSTICAS ACUMULADAS (issue #111): las del jugador de la sesión. null si no hay sesión o
+    // falla la red.
+    public async Task<PlayerStatsResponse> GetPlayerStatsAsync()
+    {
+        if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token)) return null;
+        var result = await GetAsync("/me/stats", NetworkManager.Instance.Token);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<PlayerStatsResponse>(result);
     }
 
     // AMIGOS
@@ -241,7 +254,8 @@ public class ApiManager : MonoBehaviour
 [Serializable] public class RankingList { public RankingEntry[] items; }
 [Serializable] public class MatchResultResponse { public bool success; public int diamondsEarned; public int diamonds; }
 [Serializable] public class DiamondsResponse { public int diamonds; }
-[Serializable] public class MatchResultRequest { public int userId; public int bestWave; public int score; }
+[Serializable] public class MatchResultRequest { public int userId; public int bestWave; public int score; public int enemiesKilled; public int durationSeconds; public int collectiblesCollected; }
+[Serializable] public class PlayerStatsResponse { public int gamesPlayed; public int enemiesKilled; public int bestWave; public int bestScore; public int playTimeSeconds; public int collectiblesCollected; }
 [Serializable] public class FriendRequestResponse { public bool success; public string message; public string code; }
 [Serializable] public class OnlineFriendsResponse { public string[] items; }
 [Serializable] public class UserResponse { public int userId; public string username; }
