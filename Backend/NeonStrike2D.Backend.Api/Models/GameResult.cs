@@ -9,6 +9,12 @@ public class GameResult
     public int RoundsWon { get; set; }
     public int RoundsLost { get; set; }
     public int Score { get; set; }
+
+    // Estadísticas de la partida (issue #111): se acumulan sumando las partidas del jugador.
+    public int EnemiesKilled { get; set; }
+    public int DurationSeconds { get; set; }
+    public int CollectiblesCollected { get; set; }
+
     public DateTime PlayedAt { get; set; } = DateTime.UtcNow;
 
     // Navegación

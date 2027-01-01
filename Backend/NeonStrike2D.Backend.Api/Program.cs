@@ -410,7 +410,8 @@ app.MapPost("/match/result", async (MatchResultRequest request, ClaimsPrincipal 
     var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 
     // Resultado imposible con los datos del juego: no se guarda (ver MatchResultRules).
-    if (!MatchResultRules.IsValid(request.BestWave, request.Score))
+    if (!MatchResultRules.IsValid(request.BestWave, request.Score, request.EnemiesKilled,
+            request.DurationSeconds, request.CollectiblesCollected))
         return Results.BadRequest(new { Success = false, Message = "Resultado de partida no válido.", Code = ErrorCodes.ScoreRejected });
 
     var session = new GameSession
@@ -435,6 +436,9 @@ app.MapPost("/match/result", async (MatchResultRequest request, ClaimsPrincipal 
         RoundsWon = request.BestWave,
         RoundsLost = 0,
         Score = request.Score,
+        EnemiesKilled = request.EnemiesKilled,
+        DurationSeconds = request.DurationSeconds,
+        CollectiblesCollected = request.CollectiblesCollected,
         PlayedAt = DateTime.UtcNow
     });
 
@@ -450,6 +454,36 @@ app.MapGet("/me/diamonds", async (ClaimsPrincipal user, AppDbContext db) =>
 {
     var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
     return Results.Ok(new { Diamonds = await db.Users.Where(u => u.Id == userId).Select(u => u.Diamonds).FirstAsync() });
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
+
+// Estadísticas acumuladas del jugador (issue #111): siempre las del token, nunca las de otro.
+// Se suman de sus partidas guardadas; sin partidas, todo a cero.
+app.MapGet("/me/stats", async (ClaimsPrincipal user, AppDbContext db) =>
+{
+    var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var stats = await db.GameResults
+        .Where(r => r.UserId == userId)
+        .GroupBy(r => 1)
+        .Select(g => new
+        {
+            GamesPlayed = g.Count(),
+            EnemiesKilled = g.Sum(r => r.EnemiesKilled),
+            BestWave = g.Max(r => r.RoundsWon),
+            BestScore = g.Max(r => r.Score),
+            PlayTimeSeconds = g.Sum(r => r.DurationSeconds),
+            CollectiblesCollected = g.Sum(r => r.CollectiblesCollected)
+        })
+        .FirstOrDefaultAsync();
+
+    return Results.Ok(new
+    {
+        GamesPlayed = stats?.GamesPlayed ?? 0,
+        EnemiesKilled = stats?.EnemiesKilled ?? 0,
+        BestWave = stats?.BestWave ?? 0,
+        BestScore = stats?.BestScore ?? 0,
+        PlayTimeSeconds = stats?.PlayTimeSeconds ?? 0,
+        CollectiblesCollected = stats?.CollectiblesCollected ?? 0
+    });
 }).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
 
 // Tienda de skins (issue #115): catálogo con lo que ya tiene el jugador y su saldo.

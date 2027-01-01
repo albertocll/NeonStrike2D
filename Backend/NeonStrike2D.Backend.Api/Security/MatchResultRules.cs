@@ -8,6 +8,9 @@ namespace NeonStrike2D.Backend.Api.Security;
 // - Jefe: como mucho 3000 (Nexus Core), uno cada 10 oleadas y 6 en total.
 // - Coleccionables: uno cada 4,5 s y como mucho 150 cada uno: 2000 puntos por minuto. Junto con los
 //   enemigos que invocan Herald y algunos jefes, depende del tiempo; se cuenta 1 minuto por oleada.
+// - Enemigos eliminados (issue #111): los de cada oleada más un jefe cada 10, con el mismo margen
+//   doble por los invocados. Coleccionables recogidos: uno cada 4,5 s como mucho, así que no pueden
+//   pasar de uno cada 3 s de partida más unos pocos de margen. Una partida no dura más de 12 horas.
 // El tope es el doble de la suma de todo eso.
 public static class MatchResultRules
 {
@@ -36,6 +39,30 @@ public static class MatchResultRules
         return total * Margin;
     }
 
+    public const int MaxDurationSeconds = 12 * 60 * 60;
+
+    private const int SecondsPerCollectible = 3;
+    private const int CollectibleMargin = 10;
+
+    public static long MaxEnemiesFor(int wave)
+    {
+        int waves = Math.Max(wave, 1);
+        long total = 0;
+        for (int w = 1; w <= waves; w++)
+            total += Math.Min(w + 2, MaxEnemiesPerWave);
+        total += Math.Min(waves / 10, BossCount);
+        return total * Margin;
+    }
+
     public static bool IsValid(int bestWave, int score) =>
         bestWave >= 0 && bestWave <= MaxWave && score >= 0 && score <= MaxScoreFor(bestWave);
+
+    // Con las estadísticas de la partida (issue #111): todo dentro de lo que el juego puede dar.
+    public static bool IsValid(int bestWave, int score, int enemiesKilled, int durationSeconds,
+        int collectiblesCollected) =>
+        IsValid(bestWave, score)
+        && enemiesKilled >= 0 && enemiesKilled <= MaxEnemiesFor(bestWave)
+        && durationSeconds >= 0 && durationSeconds <= MaxDurationSeconds
+        && collectiblesCollected >= 0
+        && collectiblesCollected <= durationSeconds / SecondsPerCollectible + CollectibleMargin;
 }
