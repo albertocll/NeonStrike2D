@@ -18,6 +18,7 @@ public class OptionsMenu : MonoBehaviour
     public RectTransform legalRow;
 
     private const string KeyLeftHanded = "options.leftHanded";
+    private const string KeyTutorial = "options.tutorial";
     private const string KeyLogout = "options.logout";
     private const float ToggleFontSize = 34f;
     private static readonly Vector2 LeftHandedSize = new Vector2(330f, 40f);
@@ -36,6 +37,7 @@ public class OptionsMenu : MonoBehaviour
 
     private void Start()
     {
+        CreateTutorialToggle();
         CreateLeftHandedToggle();
         CreateLogoutButton();
 
@@ -86,6 +88,36 @@ public class OptionsMenu : MonoBehaviour
 
         toggle.isOn = Joystick.LeftHanded;
         toggle.onValueChanged.AddListener(isOn => Joystick.LeftHanded = isOn);
+    }
+
+    // Interruptor del tutorial (issue #103): fila nueva clonada de la del modo zurdo, justo
+    // debajo de ella; la ventana crece con su ContentSizeFitter. Activado = el tutorial se
+    // muestra en la próxima partida, también para repetirlo tras haberlo visto.
+    private void CreateTutorialToggle()
+    {
+        if (sfxToggle == null || leftHandedRow == null) return;
+
+        // Se crea antes que el toggle zurdo, así que la fila clonada aún está vacía.
+        var row = Instantiate(leftHandedRow.gameObject, leftHandedRow.parent);
+        row.name = "FilaTutorial";
+        row.transform.SetSiblingIndex(leftHandedRow.GetSiblingIndex() + 1);
+
+        var toggle = Instantiate(sfxToggle, row.transform);
+        toggle.name = "TutorialToggle";
+        toggle.onValueChanged = new Toggle.ToggleEvent(); // sin los listeners copiados del toggle de efectos
+        ((RectTransform)toggle.transform).sizeDelta = LeftHandedSize;
+
+        var label = toggle.GetComponentInChildren<TMP_Text>(true);
+        if (label != null)
+        {
+            MenuUiFactory.SetKey(label, KeyTutorial);
+            label.enableAutoSizing = false;
+            label.fontSize = ToggleFontSize;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+        }
+
+        toggle.isOn = TutorialManager.ShouldShow;
+        toggle.onValueChanged.AddListener(TutorialManager.SetEnabled);
     }
 
     private void Update()

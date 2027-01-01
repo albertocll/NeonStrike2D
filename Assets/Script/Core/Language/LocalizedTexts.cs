@@ -30,6 +30,7 @@ public static class LocalizedTexts
         { "options.music", ("musica", "music") },
         { "options.sfx", ("efectos", "effects") },
         { "options.leftHanded", ("modo zurdo", "left handed") },
+        { "options.tutorial", ("tutorial", "tutorial") },
         { "options.logout", ("cerrar sesion", "log out") },
         { "options.deleteAccount", ("borrar cuenta", "delete account") },
         { "options.privacy", ("politica de privacidad", "privacy policy") },
@@ -214,6 +215,15 @@ public static class LocalizedTexts
         { "hud.score", ("Puntos {0}", "Score {0}") },
         { "hud.wave", ("Oleada {0}", "Wave {0}") },
         { "hud.combo", ("combo x{0}", "combo x{0}") },
+
+        // Tutorial de la primera partida (Orbitronio, issue #103): controles reales de hoy,
+        // en móvil disparo automático con auto apuntado y en PC espacio mantenido.
+        { "tutorial.move.mobile", ("usa el joystick para moverte", "use the joystick to move") },
+        { "tutorial.shoot.mobile", ("tu nave dispara sola al enemigo mas cercano", "your ship fires on its own at the nearest enemy") },
+        { "tutorial.move.desktop", ("muevete con wasd", "move with wasd") },
+        { "tutorial.shoot.desktop", ("manten espacio para disparar", "hold space to fire") },
+        { "tutorial.collectibles", ("recoge coleccionables para sumar puntos", "collect pickups to raise your score") },
+        { "tutorial.healthOrb", ("el orbe purpura restaura vida", "the purple orb restores health") },
 
         // Pausa (Orbitronio)
         { "pause.title", ("pausa", "pause") },
