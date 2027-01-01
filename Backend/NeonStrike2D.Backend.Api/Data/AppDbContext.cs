@@ -76,7 +76,9 @@ public class AppDbContext : DbContext
             .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<PasswordResetCode>().Property(c => c.EmailHash).HasMaxLength(64);
+        modelBuilder.Entity<PasswordResetCode>().Property(c => c.Purpose).HasMaxLength(32);
         modelBuilder.Entity<PasswordResetCode>().HasIndex(c => c.EmailHash);
+        modelBuilder.Entity<PasswordResetCode>().HasIndex(c => new { c.EmailHash, c.Purpose });
         modelBuilder.Entity<PasswordResetCode>().HasIndex(c => c.ExpiresAt);
 
         // Skins desbloqueadas (issue #115): una fila por jugador y skin; se borran con la cuenta.

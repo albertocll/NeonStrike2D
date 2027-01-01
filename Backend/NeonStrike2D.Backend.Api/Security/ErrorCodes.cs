@@ -36,6 +36,10 @@ public static class ErrorCodes
     public const string GoogleOtherAccount = "GOOGLE_OTHER_ACCOUNT";
     public const string UseGoogle = "USE_GOOGLE";
 
+    // Verificación en dos pasos (issue #200).
+    public const string TwoFactorRequired = "TWO_FACTOR_REQUIRED";
+    public const string TwoFactorNoPassword = "TWO_FACTOR_NO_PASSWORD";
+
     // Tienda de skins (issue #115).
     public const string SkinNotFound = "SKIN_NOT_FOUND";
     public const string SkinAlreadyOwned = "SKIN_ALREADY_OWNED";

@@ -7,6 +7,9 @@ namespace NeonStrike2D.Backend.Api.Email;
 public interface IPasswordResetMailer
 {
     Task SendCodeAsync(string toEmail, string code, bool english, CancellationToken cancellationToken = default);
+
+    // Código 2FA del login (issue #200), por el mismo envío de Brevo con otro texto.
+    Task SendTwoFactorCodeAsync(string toEmail, string code, bool english, CancellationToken cancellationToken = default);
 }
 
 // Envío con la API transaccional de Brevo. La clave (Brevo__ApiKey) y el remitente
@@ -29,7 +32,13 @@ public sealed class BrevoPasswordResetMailer : IPasswordResetMailer
         this.logger = logger;
     }
 
-    public async Task SendCodeAsync(string toEmail, string code, bool english, CancellationToken cancellationToken = default)
+    public Task SendCodeAsync(string toEmail, string code, bool english, CancellationToken cancellationToken = default) =>
+        SendAsync(toEmail, PasswordResetEmail.Build(code, english), cancellationToken);
+
+    public Task SendTwoFactorCodeAsync(string toEmail, string code, bool english, CancellationToken cancellationToken = default) =>
+        SendAsync(toEmail, PasswordResetEmail.Build(code, english, twoFactor: true), cancellationToken);
+
+    private async Task SendAsync(string toEmail, PasswordResetEmail.Mail mail, CancellationToken cancellationToken)
     {
         var apiKey = configuration["Brevo:ApiKey"];
         var senderEmail = configuration["Brevo:SenderEmail"];
@@ -42,7 +51,6 @@ public sealed class BrevoPasswordResetMailer : IPasswordResetMailer
         var senderName = configuration["Brevo:SenderName"];
         if (string.IsNullOrWhiteSpace(senderName)) senderName = "NeonStrike2D";
 
-        var mail = PasswordResetEmail.Build(code, english);
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
         request.Headers.Add("api-key", apiKey);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));

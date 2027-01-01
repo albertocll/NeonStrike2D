@@ -10,6 +10,10 @@ namespace NeonStrike2D.Backend.Api.Security;
 // contraseñas (PasswordHasher), nunca en claro.
 public static class PasswordResetRules
 {
+    // Propósitos de los códigos: el de recuperación no vale para el login ni al revés (issue #200).
+    public const string PurposePasswordReset = "password-reset";
+    public const string PurposeTwoFactorLogin = "login-2fa";
+
     public const int CodeLength = 6;
     public const int MaxAttempts = 5;
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);

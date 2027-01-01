@@ -10,13 +10,18 @@ public sealed class PasswordResetLimiter : IDisposable
 {
     public const int ForgotPerEmail = 3;
     public const int ResetPerEmail = 10;
+    public const int TwoFactorVerifyPerEmail = 10;
 
     private readonly PartitionedRateLimiter<string> forgot = PerEmail(ForgotPerEmail, TimeSpan.FromHours(1));
     private readonly PartitionedRateLimiter<string> reset = PerEmail(ResetPerEmail, TimeSpan.FromHours(1));
+    private readonly PartitionedRateLimiter<string> twoFactorVerify = PerEmail(TwoFactorVerifyPerEmail, TimeSpan.FromHours(1));
 
     public bool TryForgot(string normalizedEmail) => Acquire(forgot, normalizedEmail);
 
     public bool TryReset(string normalizedEmail) => Acquire(reset, normalizedEmail);
+
+    // Verificación 2FA del login (issue #200), por correo igual que el resto.
+    public bool TryTwoFactorVerify(string normalizedEmail) => Acquire(twoFactorVerify, normalizedEmail);
 
     private static bool Acquire(PartitionedRateLimiter<string> limiter, string key)
     {
@@ -37,5 +42,6 @@ public sealed class PasswordResetLimiter : IDisposable
     {
         forgot.Dispose();
         reset.Dispose();
+        twoFactorVerify.Dispose();
     }
 }

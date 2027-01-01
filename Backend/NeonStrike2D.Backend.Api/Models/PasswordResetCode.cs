@@ -1,6 +1,7 @@
 namespace NeonStrike2D.Backend.Api.Models;
 
-// Código de recuperación de contraseña (issue #199). Solo se guarda el hash del código.
+// Código de 6 dígitos enviado por correo: recuperación de contraseña (issue #199) o verificación
+// en dos pasos del login (issue #200), según Purpose. Solo se guarda el hash del código.
 //
 // También se guarda una fila cuando el correo no tiene cuenta, con el hash de un código que nunca
 // se envía: así /password/reset responde igual (incorrecto, caducado, demasiados intentos) exista
@@ -16,6 +17,10 @@ public class PasswordResetCode
     // Usuario de la cuenta; null si el correo no está registrado.
     public int? UserId { get; set; }
     public User? User { get; set; }
+
+    // Para qué sirve el código: PasswordResetRules.PurposePasswordReset o PurposeTwoFactorLogin.
+    // Un código de un propósito nunca vale para el otro.
+    public string Purpose { get; set; } = "password-reset";
 
     public string CodeHash { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
