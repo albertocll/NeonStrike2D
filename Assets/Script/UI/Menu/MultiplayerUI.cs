@@ -91,12 +91,8 @@ public class MultiplayerUI : MonoBehaviour
         }
 
         Debug.Log($"[MultiplayerUI] IsConnected: {NetworkManager.Instance.IsConnected}, Username: {GameData.Username}");
-        var json = await ApiManager.Instance.GetOnlineFriendsAsync();
-        Debug.Log($"[MultiplayerUI] Online friends response: '{json}'");
-        if (string.IsNullOrEmpty(json)) return;
-
-        var response = JsonUtility.FromJson<OnlineFriendsResponse>("{\"items\":" + json + "}");
-        if (response == null || response.items == null || response.items.Length == 0)
+        var friends = await LoadFriendsAsync();
+        if (friends == null || friends.Count == 0)
         {
             textNoFriends.gameObject.SetActive(true);
             return;
@@ -104,9 +100,11 @@ public class MultiplayerUI : MonoBehaviour
 
         textNoFriends.gameObject.SetActive(false);
 
-        foreach (var username in response.items)
+        foreach (var friend in friends)
         {
+            string username = friend.username;
             var row = Instantiate(friendRowPrefab, friendListContent);
+            AddAvatar(row.transform, friend.avatarId);
             var nameText = row.GetComponentInChildren<TMP_Text>();
             if (nameText != null) nameText.text = username;
 
@@ -122,6 +120,40 @@ public class MultiplayerUI : MonoBehaviour
                 });
             }
         }
+    }
+
+    // Amigos conectados con su avatar (issue #110). Si el servidor aún no tiene /friends, se
+    // cae a la lista vieja de nombres y el avatar sale con el de serie.
+    private async System.Threading.Tasks.Task<List<FriendDto>> LoadFriendsAsync()
+    {
+        var json = await ApiManager.Instance.GetFriendsAsync();
+        if (!string.IsNullOrEmpty(json))
+        {
+            var response = JsonUtility.FromJson<FriendsResponse>("{\"items\":" + json + "}");
+            if (response?.items != null)
+                return new List<FriendDto>(response.items).FindAll(f => f.online);
+        }
+
+        json = await ApiManager.Instance.GetOnlineFriendsAsync();
+        Debug.Log($"[MultiplayerUI] Online friends response: '{json}'");
+        if (string.IsNullOrEmpty(json)) return null;
+        var names = JsonUtility.FromJson<OnlineFriendsResponse>("{\"items\":" + json + "}");
+        if (names?.items == null) return null;
+        return new List<string>(names.items).ConvertAll(name => new FriendDto { username = name });
+    }
+
+    // Avatar a la izquierda del nombre, creado por código sin tocar el prefab de la fila.
+    private static void AddAvatar(Transform row, string avatarId)
+    {
+        var image = new GameObject("Avatar", typeof(RectTransform)).AddComponent<Image>();
+        image.transform.SetParent(row, false);
+        image.transform.SetAsFirstSibling();
+        image.raycastTarget = false;
+        var layout = image.gameObject.AddComponent<LayoutElement>();
+        layout.preferredWidth = 80f;
+        layout.preferredHeight = 48f;
+        layout.flexibleWidth = 0f;
+        AvatarCatalog.Apply(image, avatarId);
     }
 
     private async void OnSendInviteClicked()

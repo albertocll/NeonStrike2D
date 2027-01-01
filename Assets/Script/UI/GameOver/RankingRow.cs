@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 using TMPro;
 
 // Una fila del ranking: posición, nombre, puntos y oleada (issue #350).
@@ -14,12 +15,39 @@ public class RankingRow : MonoBehaviour
     [SerializeField] private TextMeshProUGUI bestWaveText;
     [SerializeField] private TextMeshProUGUI scoreText;
 
-    public void Setup(int position, string username, int bestWave, int score)
+    private Image avatarImage;
+
+    public void Setup(int position, string username, int bestWave, int score, string avatarId = null)
     {
+        SetupAvatar(avatarId);
         Set(positionText, $"#{position}", TextAlignmentOptions.Center, Cyan);
         Set(usernameText, username, TextAlignmentOptions.Left, Color.white);
         Set(scoreText, score.ToString(), TextAlignmentOptions.Right, Magenta);
         Set(bestWaveText, LanguageManager.Format("ranking.wave", HudNumberFont.Wrap(bestWave)), TextAlignmentOptions.MidlineRight, Light);
+    }
+
+    // Avatar del jugador (issue #110) entre la posición y el nombre, creado por código: el
+    // nombre se estrecha y se corre a la derecha para hacerle sitio sin tocar el prefab.
+    private void SetupAvatar(string avatarId)
+    {
+        if (avatarImage == null)
+        {
+            avatarImage = new GameObject("Avatar", typeof(RectTransform)).AddComponent<Image>();
+            avatarImage.transform.SetParent(transform, false);
+            avatarImage.raycastTarget = false;
+            var rect = avatarImage.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(72f, 48f);
+            rect.anchoredPosition = new Vector2(-388f, 0f);
+
+            if (usernameText != null)
+            {
+                var nameRect = usernameText.rectTransform;
+                nameRect.anchoredPosition = new Vector2(-140f, nameRect.anchoredPosition.y);
+                nameRect.sizeDelta = new Vector2(400f, nameRect.sizeDelta.y);
+            }
+        }
+        AvatarCatalog.Apply(avatarImage, avatarId);
     }
 
     private static void Set(TextMeshProUGUI text, string value, TextAlignmentOptions alignment, Color color)

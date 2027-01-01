@@ -142,6 +142,23 @@ public class ApiManager : MonoBehaviour
         return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<UnlockSkinResponse>(result);
     }
 
+    // PERFIL (issue #110): nombre, avatar y mejores marcas del jugador. null si no hay sesión o falla la red.
+    public async Task<ProfileResponse> GetProfileAsync()
+    {
+        if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token)) return null;
+        var result = await GetAsync("/profile", NetworkManager.Instance.Token);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<ProfileResponse>(result);
+    }
+
+    // Guarda nombre y avatar a la vez; la respuesta trae un token nuevo con el nombre vigente.
+    public async Task<ProfileResponse> UpdateProfileAsync(string username, string avatarId)
+    {
+        if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token)) return null;
+        var body = JsonUtility.ToJson(new UpdateProfileRequest { username = username, avatarId = avatarId });
+        var result = await SendAsync("PUT", "/profile", body, NetworkManager.Instance.Token);
+        return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<ProfileResponse>(result);
+    }
+
     // AMIGOS
     public async Task<string> SendFriendRequestAsync(string username)
     {
@@ -156,6 +173,12 @@ public class ApiManager : MonoBehaviour
     public async Task<string> GetOnlineFriendsAsync()
     {
         return await GetAsync("/friends/online", NetworkManager.Instance.Token);
+    }
+
+    // Amigos con avatar y estado (issue #110). null si el servidor aún no tiene el endpoint.
+    public async Task<string> GetFriendsAsync()
+    {
+        return await GetAsync("/friends", NetworkManager.Instance.Token);
     }
 
     // HTTP POST
@@ -228,25 +251,30 @@ public class ApiManager : MonoBehaviour
 
 // DTOs
 [Serializable] public class LoginRequest { public string email; public string password; }
-[Serializable] public class LoginResponse { public bool success; public string message; public string code; public int userId; public string username; public string email; public string token; public bool isNewAccount; }
+[Serializable] public class LoginResponse { public bool success; public string message; public string code; public int userId; public string username; public string email; public string token; public bool isNewAccount; public string avatarId; }
 [Serializable] public class GoogleLoginRequest { public string idToken; }
 [Serializable] public class ChangeUsernameRequest { public string username; }
 // /me devuelve userId como texto porque sale directamente del claim del JWT.
-[Serializable] public class MeResponse { public string userId; public string username; public string email; }
+[Serializable] public class MeResponse { public string userId; public string username; public string email; public string avatarId; }
 [Serializable] public class RegisterRequest { public string username; public string email; public string password; }
 [Serializable] public class RegisterResponse { public bool success; public string message; public string code; }
 [Serializable] public class ForgotPasswordRequest { public string email; public string language; }
 [Serializable] public class ResetPasswordRequest { public string email; public string code; public string newPassword; }
-[Serializable] public class RankingEntry { public int userId; public string username; public int bestWave; public int score; }
+[Serializable] public class RankingEntry { public int userId; public string username; public string avatarId; public int bestWave; public int score; }
 [Serializable] public class RankingList { public RankingEntry[] items; }
 [Serializable] public class MatchResultResponse { public bool success; public int diamondsEarned; public int diamonds; }
 [Serializable] public class DiamondsResponse { public int diamonds; }
 [Serializable] public class MatchResultRequest { public int userId; public int bestWave; public int score; }
 [Serializable] public class FriendRequestResponse { public bool success; public string message; public string code; }
 [Serializable] public class OnlineFriendsResponse { public string[] items; }
-[Serializable] public class UserResponse { public int userId; public string username; }
+[Serializable] public class FriendDto { public string username; public string avatarId; public bool online; }
+[Serializable] public class FriendsResponse { public FriendDto[] items; }
+[Serializable] public class UserResponse { public int userId; public string username; public string avatarId; }
 // Tienda de skins (issue #115). El servidor manda los campos en minúscula (id, character, price, owned).
 [Serializable] public class ShopSkinsResponse { public int diamonds; public ShopSkinDto[] skins; }
 [Serializable] public class ShopSkinDto { public string id; public string character; public int price; public bool owned; }
 [Serializable] public class UnlockSkinRequest { public string skinId; }
 [Serializable] public class UnlockSkinResponse { public bool success; public string message; public string code; public string skinId; public int diamonds; }
+// Perfil editable (issue #110).
+[Serializable] public class UpdateProfileRequest { public string username; public string avatarId; }
+[Serializable] public class ProfileResponse { public bool success; public string message; public string code; public string username; public string avatarId; public int bestWave; public int bestScore; public string token; }

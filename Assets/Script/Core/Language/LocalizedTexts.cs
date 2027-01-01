@@ -14,6 +14,7 @@ public static class LocalizedTexts
         { "menu.signup", ("registrarse", "sign up") },
         { "menu.guest", ("jugar como invitado", "play as guest") },
         { "menu.options", ("opciones", "options") },
+        { "menu.profile", ("perfil", "profile") },
         { "menu.about", ("acerca de", "about") },
         { "menu.exit", ("salir", "exit") },
         { "common.close", ("cerrar", "close") },
@@ -233,6 +234,23 @@ public static class LocalizedTexts
         { "gameOver.missing", ("te faltan {0} puntos para tu record", "{0} points to beat your best") },
         { "gameOver.diamonds", ("diamantes ganados {0}   total {1}", "diamonds earned {0}   total {1}") },
 
+        // Perfil editable (issue #110, Orbitronio salvo mensajes en Roboto)
+        { "profile.title", ("tu perfil", "your profile") },
+        { "profile.stats", ("mejor oleada {0}   mejor puntuacion {1}", "best wave {0}   best score {1}") },
+        { "profile.save", ("guardar", "save") },
+        { "avatar.violet-a", ("violet clasica", "violet classic") },
+        { "avatar.violet-b", ("violet neon", "violet neon") },
+        { "avatar.cyrus-a", ("cyrus clasico", "cyrus classic") },
+        { "avatar.cyrus-b", ("cyrus neon", "cyrus neon") },
+        { "avatar.atlas-a", ("atlas clasico", "atlas classic") },
+        { "avatar.atlas-b", ("atlas neon", "atlas neon") },
+        { "avatar.nyx-a", ("nyx clasica", "nyx classic") },
+        { "avatar.nyx-b", ("nyx neon", "nyx neon") },
+        { "profile.loading", ("Cargando tu perfil...", "Loading your profile...") },
+        { "profile.saved", ("Perfil guardado.", "Profile saved.") },
+        { "profile.error", ("No se pudo guardar el perfil.", "Could not save your profile.") },
+        { "profile.invalidAvatar", ("Ese avatar no existe.", "That avatar does not exist.") },
+
         // Ranking
         { "ranking.title", ("ranking", "ranking") },
         { "ranking.loading", ("Cargando...", "Loading...") },
@@ -291,6 +309,7 @@ public static class LocalizedTexts
         { "SKIN_NOT_FOUND", "shop.notFound" },
         { "SKIN_ALREADY_OWNED", "shop.alreadyOwned" },
         { "NOT_ENOUGH_DIAMONDS", "shop.notEnough" },
+        { "INVALID_AVATAR", "profile.invalidAvatar" },
     };
 
     public static IEnumerable<string> Keys => Texts.Keys;

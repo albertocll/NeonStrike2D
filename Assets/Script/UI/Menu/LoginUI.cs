@@ -81,6 +81,15 @@ public class LoginUI : MonoBehaviour
         BuildGoogle();
     }
 
+    // Tras cambiar el nombre en el perfil (issue #110): el token recordado se sustituye por el
+    // nuevo, que lleva el nombre vigente, para no restaurar la sesión con el nombre viejo.
+    public static void RefreshRememberedToken(string token)
+    {
+        if (string.IsNullOrEmpty(token) || PlayerPrefs.GetInt(KEY_REMEMBER, 0) != 1) return;
+        PlayerPrefs.SetString(KEY_TOKEN, token);
+        PlayerPrefs.Save();
+    }
+
     public static void LimitToUsername(TMP_InputField input)
     {
         input.characterLimit = UsernameMaxLength;
