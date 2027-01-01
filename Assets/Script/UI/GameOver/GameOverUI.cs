@@ -71,6 +71,11 @@ public class GameOverUI : MonoBehaviour
         var joystick = FindFirstObjectByType<Joystick>();
         if (joystick != null)
             joystick.gameObject.SetActive(false);
+
+        // El de disparo manual (#252) tambien: su zona tapaba Reiniciar/Ranking.
+        var fireJoystick = FindFirstObjectByType<ManualFireJoystick>();
+        if (fireJoystick != null)
+            fireJoystick.gameObject.SetActive(false);
     }
 
     private TMP_Text bestText;

@@ -86,6 +86,62 @@ public class ManualFireTests
     }
 
     [Test]
+    public void Cooperativo_LaCopiaRemotaNuncaEntraEnManual()
+    {
+        // Aunque en Awake su mando aun este encendido: manda PlayerSync tras su Init,
+        // asi que la remota no crea joystick y sigue disparando en automatico.
+        Assert.IsFalse(ManualFireLogic.IsManualMode(
+            settingEnabled: true, mobileOrEditor: true,
+            hasPlayerSync: true, syncIsLocal: false, controllerEnabled: true));
+
+        // La local si entra, y sigue en manual aunque caiga y se le apague el mando
+        // (al revivir no tiene que volver a automatico).
+        Assert.IsTrue(ManualFireLogic.IsManualMode(
+            settingEnabled: true, mobileOrEditor: true,
+            hasPlayerSync: true, syncIsLocal: true, controllerEnabled: true));
+        Assert.IsTrue(ManualFireLogic.IsManualMode(
+            settingEnabled: true, mobileOrEditor: true,
+            hasPlayerSync: true, syncIsLocal: true, controllerEnabled: false));
+    }
+
+    [Test]
+    public void SinPlayerSync_MandaElMandoEncendido()
+    {
+        Assert.IsTrue(ManualFireLogic.IsManualMode(
+            settingEnabled: true, mobileOrEditor: true,
+            hasPlayerSync: false, syncIsLocal: false, controllerEnabled: true));
+        Assert.IsFalse(ManualFireLogic.IsManualMode(
+            settingEnabled: true, mobileOrEditor: true,
+            hasPlayerSync: false, syncIsLocal: false, controllerEnabled: false));
+
+        // Ajuste apagado o PC: ni la nave local entra en manual.
+        Assert.IsFalse(ManualFireLogic.IsManualMode(
+            settingEnabled: false, mobileOrEditor: true,
+            hasPlayerSync: true, syncIsLocal: true, controllerEnabled: true));
+        Assert.IsFalse(ManualFireLogic.IsManualMode(
+            settingEnabled: true, mobileOrEditor: false,
+            hasPlayerSync: true, syncIsLocal: true, controllerEnabled: true));
+    }
+
+    [Test]
+    public void Muerta_NoApuntaNiDispara()
+    {
+        Assert.IsTrue(ManualFireLogic.CanUseManualFire(
+            manualMode: true, weaponActive: true, playerDead: false, paused: false));
+
+        // Muerta: ni gesto en curso ni disparo en cola salen, y el joystick se oculta
+        // para no tapar el fin de partida.
+        Assert.IsFalse(ManualFireLogic.CanUseManualFire(
+            manualMode: true, weaponActive: true, playerDead: true, paused: false));
+        Assert.IsFalse(ManualFireLogic.CanUseManualFire(
+            manualMode: true, weaponActive: false, playerDead: false, paused: false));
+        Assert.IsFalse(ManualFireLogic.CanUseManualFire(
+            manualMode: true, weaponActive: true, playerDead: false, paused: true));
+        Assert.IsFalse(ManualFireLogic.CanUseManualFire(
+            manualMode: false, weaponActive: true, playerDead: false, paused: false));
+    }
+
+    [Test]
     public void Ajuste_SeGuardaEnPlayerPrefs()
     {
         bool original = ManualFireSettings.Manual;

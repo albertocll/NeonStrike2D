@@ -76,4 +76,20 @@ public static class ManualFireLogic
     // Al soltar se dispara respetando la cadencia: si aun no toca, el disparo espera
     // en cola (uno solo) hasta que la cadencia lo permite.
     public static bool ShouldQueueShot(float now, float nextShotTime) => now < nextShotTime;
+
+    // Modo manual solo para la nave local de verdad: en cooperativo la identidad la
+    // manda PlayerSync tras su Init (en Awake el mando de la copia remota aun esta
+    // encendido y no vale como prueba de local). Sin PlayerSync (solitario sin
+    // spawner) vale el mando encendido. La copia remota nunca entra en manual:
+    // sigue disparando en automatico como siempre.
+    public static bool IsManualMode(bool settingEnabled, bool mobileOrEditor,
+        bool hasPlayerSync, bool syncIsLocal, bool controllerEnabled) =>
+        settingEnabled && mobileOrEditor &&
+        (hasPlayerSync ? syncIsLocal : controllerEnabled);
+
+    // Con la nave muerta (o el arma apagada, o en pausa) no se apunta ni se dispara:
+    // el joystick se oculta y ningun gesto en curso ni disparo en cola sale tras morir.
+    public static bool CanUseManualFire(bool manualMode, bool weaponActive,
+        bool playerDead, bool paused) =>
+        manualMode && weaponActive && !playerDead && !paused;
 }

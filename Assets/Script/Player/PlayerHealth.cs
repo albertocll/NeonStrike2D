@@ -105,6 +105,11 @@ public class PlayerHealth : MonoBehaviour
         Handheld.Vibrate();
 #endif
 
+        // Sin joystick de disparo ni disparo en cola desde ya (#252): en solitario el
+        // arma no se apaga al morir y el joystick tapaba el fin de partida.
+        var weapon = GetComponent<WeaponController>();
+        if (weapon != null) weapon.CancelManualFire();
+
         // Cooperativo (#296): si el otro sigue vivo, este queda fuera de combate hasta el final de la oleada.
         if (CoopEnemySync.Instance != null && CoopEnemySync.Instance.OnLocalDowned())
         {

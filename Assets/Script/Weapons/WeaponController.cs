@@ -18,6 +18,8 @@ public class WeaponController : MonoBehaviour
     [SerializeField] private KeyCode fireKey = KeyCode.Space;
     [SerializeField] private bool requireFireKeyOnDesktop = true;
     private PlayerController localController;
+    private PlayerSync playerSync;
+    private PlayerHealth playerHealth;
 
     private float nextShotTime;
     private Collider2D ownerCollider;
@@ -36,9 +38,9 @@ public class WeaponController : MonoBehaviour
     [SerializeField] private Color aimLineColor = new Color(1f, 0.55f, 0.15f, 0.85f);
     [SerializeField] private float aimLineWidth = 0.07f;
 
-    // Modo manual (#252): solo la nave local en movil (en el editor tambien, para probarlo
-    // con el raton). En PC se sigue disparando con la tecla, como hasta ahora, y la nave
-    // del otro jugador en cooperativo no cambia: sus balas se siguen creando igual.
+    // Modo manual (#252): solo la nave local de verdad en movil (en el editor tambien,
+    // para probarlo con el raton). En PC se sigue disparando con la tecla, como hasta
+    // ahora, y la nave del otro jugador en cooperativo no cambia: sigue en automatico.
     private bool manualMode;
     private ManualFireJoystick fireJoystick;
     private LineRenderer aimLine;
@@ -57,22 +59,65 @@ public class WeaponController : MonoBehaviour
             autoOrientation = GetComponent<PlayerAutoOrientation2D>();
 
         localController = GetComponent<PlayerController>();
+        playerSync = GetComponent<PlayerSync>();
+        playerHealth = GetComponent<PlayerHealth>();
 
-        manualMode = ManualFireSettings.Manual &&
-                     (Application.isMobilePlatform || Application.isEditor) &&
-                     localController != null && localController.enabled;
+        // El modo manual no se decide aqui: en cooperativo PlayerSync aun no ha
+        // marcado si esta nave es la local o la copia remota (su Init va despues de
+        // instanciar el prefab y es quien apaga el mando remoto). Lo decide
+        // RefreshManualMode() al llegar ese Init y, si no hay PlayerSync, en Start.
     }
 
     private void Start()
     {
+        RefreshManualMode();
         if (manualMode) TryCreateFireJoystick();
+    }
+
+    // Decide el modo manual con la identidad ya conocida (#252). La llama
+    // PlayerSync.Init en cooperativo y Start en solitario. La copia remota queda en
+    // automatico y nunca crea joystick; si estaba en manual, se cancela todo.
+    public void RefreshManualMode()
+    {
+        if (playerSync == null) playerSync = GetComponent<PlayerSync>();
+        if (localController == null) localController = GetComponent<PlayerController>();
+
+        bool manual = ManualFireLogic.IsManualMode(
+            ManualFireSettings.Manual,
+            Application.isMobilePlatform || Application.isEditor,
+            playerSync != null,
+            playerSync != null && playerSync.IsLocalPlayer,
+            localController != null && localController.enabled);
+
+        if (manual == manualMode) return;
+        manualMode = manual;
+        if (!manualMode) CancelManualFire();
+    }
+
+    private bool PlayerDead => playerHealth != null && playerHealth.IsDead;
+
+    private bool CanUseManualFire => ManualFireLogic.CanUseManualFire(
+        manualMode, isActiveAndEnabled, PlayerDead, Time.timeScale <= 0f);
+
+    // Cancela el gesto en curso y el disparo en cola y oculta joystick y linea: al
+    // morir, al caer en cooperativo o al pasar a automatico no queda nada tapando la
+    // pantalla ni disparando fuera de combate. Al desactivar el joystick su OnDisable
+    // suelta el gesto, asi que tampoco llega un disparo al levantar el dedo.
+    public void CancelManualFire()
+    {
+        aiming = false;
+        hasQueuedShot = false;
+        if (aimLine != null) aimLine.enabled = false;
+        if (autoOrientation != null) autoOrientation.ClearManualFacing();
+        if (fireJoystick != null && fireJoystick.gameObject.activeSelf)
+            fireJoystick.gameObject.SetActive(false);
     }
 
     // El joystick de disparo se crea por codigo en el HUD del nivel clonando el de
     // movimiento: no hay que tocar las escenas. Si aun no esta el HUD, se reintenta.
     private void TryCreateFireJoystick()
     {
-        if (fireJoystick != null) return;
+        if (fireJoystick != null || !manualMode || PlayerDead) return;
         var movement = FindFirstObjectByType<Joystick>();
         if (movement != null)
             fireJoystick = ManualFireJoystick.Create(movement, this);
@@ -80,18 +125,18 @@ public class WeaponController : MonoBehaviour
 
     private void OnEnable()
     {
-        if (fireJoystick != null) fireJoystick.gameObject.SetActive(true);
+        // Al volver al combate tras caer en cooperativo; muerta no reaparece.
+        if (fireJoystick != null && manualMode && !PlayerDead)
+            fireJoystick.gameObject.SetActive(true);
     }
 
-    // Caido o muerto (PlayerHealth apaga el arma): sin joystick ni linea de tiro, para
-    // que no tape el panel de fin de partida ni dispare estando fuera de combate.
+    // Caido en cooperativo (PlayerHealth apaga el arma): sin joystick ni linea de
+    // tiro, para que no tape el panel de fin de partida ni dispare fuera de combate.
+    // En solitario el arma no se apaga al morir: avisa PlayerHealth al morir y el
+    // Update deja de disparar en cuanto la nave esta muerta.
     private void OnDisable()
     {
-        aiming = false;
-        hasQueuedShot = false;
-        if (aimLine != null) aimLine.enabled = false;
-        if (autoOrientation != null) autoOrientation.ClearManualFacing();
-        if (fireJoystick != null) fireJoystick.gameObject.SetActive(false);
+        CancelManualFire();
     }
 
     private void OnDestroy()
@@ -108,6 +153,14 @@ public class WeaponController : MonoBehaviour
 
     private void Update()
     {
+        // Muerta no dispara nada, ni el disparo en cola ni el automatico, y el
+        // joystick queda oculto para no tapar el fin de partida.
+        if (PlayerDead)
+        {
+            CancelManualFire();
+            return;
+        }
+
         if (firePoint == null || bulletPrefab == null || autoOrientation == null) return;
 
         if (manualMode)
@@ -152,7 +205,7 @@ public class WeaponController : MonoBehaviour
     // dibuja la linea de tiro. En la zona muerta no hay direccion: se deja de apuntar.
     public void OnManualAim(Vector2 rawDirection)
     {
-        if (!manualMode || !isActiveAndEnabled || Time.timeScale <= 0f) return;
+        if (!CanUseManualFire) return;
 
         if (rawDirection.magnitude <= ManualFireLogic.DeadZone)
         {
@@ -174,7 +227,7 @@ public class WeaponController : MonoBehaviour
         if (aimLine != null) aimLine.enabled = false;
         if (autoOrientation != null) autoOrientation.ClearManualFacing();
 
-        if (!manualMode || !isActiveAndEnabled || Time.timeScale <= 0f) return;
+        if (!CanUseManualFire) return;
         if (firePoint == null || bulletPrefab == null || autoOrientation == null) return;
 
         Vector2 aim;
