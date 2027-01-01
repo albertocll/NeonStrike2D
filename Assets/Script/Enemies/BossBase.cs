@@ -83,6 +83,9 @@ public abstract class BossBase : MonoBehaviour, IDamageable, IBoss, IRemoteBoss
         spriteRenderer = GetComponentInChildren<SpriteRenderer>();
         poseSprite = idleSprite;
 
+        // Cooperativo de 3-4 (#78): más vida en proporción a los jugadores. En todos los
+        // clientes igual, para que la barra del invitado cuadre con la vida que manda el anfitrión.
+        maxHealth = CoopScaling.BossHealth(maxHealth, GameData.PlayerCount);
         CurrentHealth = maxHealth;
         IsInvulnerable = true;
     }

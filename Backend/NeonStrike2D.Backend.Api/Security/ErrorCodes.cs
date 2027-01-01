@@ -22,6 +22,11 @@ public static class ErrorCodes
     public const string RequestNotFound = "REQUEST_NOT_FOUND";
     public const string PlayerOffline = "PLAYER_OFFLINE";
 
+    // Cooperativo de 3-4 jugadores (issue #78).
+    public const string RoomFull = "ROOM_FULL";
+    public const string AlreadyInvited = "ALREADY_INVITED";
+    public const string RoomClosed = "ROOM_CLOSED";
+
     // Recuperación de contraseña (issue #199).
     public const string CodeRequired = "CODE_REQUIRED";
     public const string InvalidCode = "INVALID_CODE";

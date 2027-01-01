@@ -19,18 +19,47 @@ public static class WebSocketHandler
     // Una invitación sin usar deja de valer pasado este tiempo.
     private static readonly TimeSpan InviteLifetime = TimeSpan.FromMinutes(10);
 
+    // Cooperativo de 3-4 jugadores (issue #78): límite de sala configurable con la variable
+    // de entorno MAX_PLAYERS_PER_ROOM; por defecto 4 y nunca más, que el cliente solo tiene
+    // cuatro puntos de aparición. Con 2 el comportamiento es el de siempre.
+    public const string MaxPlayersSetting = "MAX_PLAYERS_PER_ROOM";
+    public const int DefaultMaxPlayersPerRoom = 4;
+    private static int maxPlayersPerRoom = DefaultMaxPlayersPerRoom;
+    public static int MaxPlayersPerRoom => maxPlayersPerRoom;
+
     private static readonly ConcurrentDictionary<string, WebSocket> Connections = new();
     // Conexiones con token válido: su nombre sale del token, no de los mensajes.
     private static readonly ConcurrentDictionary<string, string> AuthenticatedNames = new();
     private static readonly ConcurrentDictionary<string, string> UsernameToId = new();
     private static readonly ConcurrentDictionary<string, List<string>> Rooms = new();
+    // Por sala: nombre de cada conexión que ya ha entrado, en el orden de Rooms.
+    private static readonly ConcurrentDictionary<string, Dictionary<string, string>> MemberNames = new();
     private static readonly ConcurrentDictionary<string, Dictionary<string, string>> RoomReady = new();
+    // Salas en las que el anfitrión ya ha pulsado «iniciar» y salas con la partida empezada.
+    private static readonly ConcurrentDictionary<string, byte> LobbyStartedRooms = new();
+    private static readonly ConcurrentDictionary<string, byte> StartedRooms = new();
     // Por sala: escena del nivel siguiente y conexiones que ya la han cargado.
     private static readonly ConcurrentDictionary<string, (string Scene, HashSet<string> Loaded)> RoomLevelLoaded = new();
-    // Salas creadas por SendInvite: solo pueden entrar el que invita y el invitado.
+    // Salas creadas por SendInvite: solo pueden entrar el que invita y sus invitados (#78:
+    // el anfitrión puede invitar a varios a la misma sala antes de iniciar).
     private static readonly ConcurrentDictionary<string, Invite> Invites = new();
 
-    private sealed record Invite(string InviterConnection, string InviteeConnection, string InviterName, DateTime CreatedAt);
+    private sealed class Invite
+    {
+        public Invite(string inviterConnection, string inviterName)
+        {
+            InviterConnection = inviterConnection;
+            InviterName = inviterName;
+            CreatedAt = DateTime.UtcNow;
+        }
+
+        public string InviterConnection { get; }
+        public string InviterName { get; }
+        // Invitados que aún no han aceptado, por conexión.
+        public HashSet<string> InviteeConnections { get; } = new();
+        public Dictionary<string, string> InviteeNames { get; } = new();
+        public DateTime CreatedAt { get; set; }
+    }
 
     private enum TokenStatus { Missing, Invalid, Valid }
 
@@ -43,7 +72,10 @@ public static class WebSocketHandler
         }
 
         var (status, username) = await AuthenticateAsync(context);
-        bool requireAuth = context.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>(RequireAuthSetting);
+        var config = context.RequestServices.GetRequiredService<IConfiguration>();
+        bool requireAuth = config.GetValue<bool>(RequireAuthSetting);
+        maxPlayersPerRoom = Math.Clamp(
+            config.GetValue<int?>(MaxPlayersSetting) ?? DefaultMaxPlayersPerRoom, 2, DefaultMaxPlayersPerRoom);
         if (status == TokenStatus.Invalid || (status == TokenStatus.Missing && requireAuth))
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -137,7 +169,15 @@ public static class WebSocketHandler
                     await OnPlayerReady(connectionId, args[0], args[1], args[2]);
                     break;
                 case "SendInvite":
-                    await OnSendInvite(connectionId, args[0], args[1]);
+                    // Tercer argumento opcional: sala a la que se invita (#78). Sin él, sala nueva,
+                    // como hacía el cliente de 2 jugadores.
+                    await OnSendInvite(connectionId, args[0], args[1], args.Length > 2 ? args[2] : null);
+                    break;
+                case "StartLobby":
+                    await OnStartLobby(connectionId, args[0]);
+                    break;
+                case "LeaveRoom":
+                    await LeaveRoomInternal(connectionId, args[0]);
                     break;
                 case "AcceptInvite":
                     await OnJoinRoom(connectionId, args[1], args[0], args.Length > 2 ? args[2] : "Violet");
@@ -196,11 +236,48 @@ public static class WebSocketHandler
         await Send(connectionId, new { type = "Registered" });
     }
 
+    // Nombres de los que ya están en la sala, en orden de entrada (el anfitrión, el primero).
+    private static List<string> MemberNameList(string roomId)
+    {
+        if (!Rooms.TryGetValue(roomId, out var room)) return new List<string>();
+        List<string> ids;
+        lock (room) ids = room.ToList();
+        if (!MemberNames.TryGetValue(roomId, out var names)) return new List<string>();
+        lock (names)
+            return ids.Where(names.ContainsKey).Select(id => names[id]).ToList();
+    }
+
+    private static string? MemberName(string connectionId, string roomId)
+    {
+        if (!MemberNames.TryGetValue(roomId, out var names)) return null;
+        lock (names) return names.TryGetValue(connectionId, out var name) ? name : null;
+    }
+
+    private static void CleanupRoom(string roomId)
+    {
+        Rooms.TryRemove(roomId, out _);
+        MemberNames.TryRemove(roomId, out _);
+        RoomReady.TryRemove(roomId, out _);
+        RoomLevelLoaded.TryRemove(roomId, out _);
+        Invites.TryRemove(roomId, out _);
+        LobbyStartedRooms.TryRemove(roomId, out _);
+        StartedRooms.TryRemove(roomId, out _);
+    }
+
     private static async Task OnJoinRoom(string connectionId, string roomId, string claimed, string character)
     {
-        // Solo se entra en salas creadas por una invitación, y solo el que invita o el invitado.
-        if (!Invites.TryGetValue(roomId, out var invite)
-            || (invite.InviterConnection != connectionId && invite.InviteeConnection != connectionId))
+        // Solo se entra en salas creadas por una invitación, y solo el que invita o un invitado.
+        if (!Invites.TryGetValue(roomId, out var invite))
+        {
+            await Send(connectionId, new { type = "JoinRejected" });
+            return;
+        }
+        bool invited;
+        lock (invite)
+            invited = invite.InviterConnection == connectionId || invite.InviteeConnections.Contains(connectionId);
+        // Una vez que el anfitrión inicia, la sala se cierra a quien no estuviera dentro.
+        if (!invited || ((LobbyStartedRooms.ContainsKey(roomId) || StartedRooms.ContainsKey(roomId))
+                         && !InRoom(connectionId, roomId)))
         {
             await Send(connectionId, new { type = "JoinRejected" });
             return;
@@ -211,7 +288,7 @@ public static class WebSocketHandler
         lock (room)
         {
             if (room.Contains(connectionId)) return;
-            if (room.Count >= 2)
+            if (room.Count >= maxPlayersPerRoom)
             {
                 count = -1;
             }
@@ -229,38 +306,74 @@ public static class WebSocketHandler
         }
 
         var username = NameOf(connectionId, claimed);
-        await SendToRoom(roomId, new { type = "PlayerJoined", username, count, character });
+        var names = MemberNames.GetOrAdd(roomId, _ => new Dictionary<string, string>());
+        lock (names) names[connectionId] = username;
+        lock (invite)
+        {
+            invite.InviteeConnections.Remove(connectionId);
+            invite.InviteeNames.Remove(connectionId);
+        }
+        await SendToRoom(roomId, new
+        {
+            type = "PlayerJoined",
+            username,
+            count,
+            character,
+            players = MemberNameList(roomId),
+            maxPlayers = maxPlayersPerRoom
+        });
     }
 
     private static async Task OnPlayerReady(string connectionId, string roomId, string claimed, string character)
     {
         if (!InRoom(connectionId, roomId)) return;
 
-        var username = NameOf(connectionId, claimed);
+        // El nombre bueno es el de la sala: nadie puede marcar listo a otro.
+        var username = MemberName(connectionId, roomId) ?? NameOf(connectionId, claimed);
         var ready = RoomReady.GetOrAdd(roomId, _ => new Dictionary<string, string>());
-        List<KeyValuePair<string, string>>? players = null;
-        lock (ready)
-        {
-            ready[username] = character;
-            if (ready.Count == 2)
-                players = ready.ToList();
-        }
+        lock (ready) ready[username] = character;
 
-        if (players != null)
-        {
-            await SendToRoom(roomId, new
-            {
-                type = "GameStart",
-                user1 = players[0].Key,
-                char1 = players[0].Value,
-                user2 = players[1].Key,
-                char2 = players[1].Value
-            });
-            RoomReady.TryRemove(roomId, out _);
-        }
+        await TryGameStart(roomId);
     }
 
-    private static async Task OnSendInvite(string connectionId, string claimedFrom, string toUsername)
+    // GameStart cuando TODOS los de la sala están listos. Con 3-4 hace falta además que el
+    // anfitrión haya iniciado la sala (StartLobby); con 2 vale el flujo de siempre, sin lobby.
+    private static async Task TryGameStart(string roomId)
+    {
+        if (StartedRooms.ContainsKey(roomId)) return;
+        var names = MemberNameList(roomId);
+        if (names.Count < 2) return;
+        if (names.Count > 2 && !LobbyStartedRooms.ContainsKey(roomId)) return;
+        if (!RoomReady.TryGetValue(roomId, out var ready)) return;
+
+        List<object> players;
+        lock (ready)
+        {
+            if (names.Any(name => !ready.ContainsKey(name))) return;
+            players = names.Select(name => (object)new { username = name, character = ready[name] }).ToList();
+        }
+        if (!StartedRooms.TryAdd(roomId, 0)) return;
+
+        // user1/char1/user2/char2 se quedan para el cliente de 2 jugadores; players lleva la
+        // lista completa en orden de entrada.
+        var first = names[0];
+        var second = names[1];
+        string firstChar, secondChar;
+        lock (ready) { firstChar = ready[first]; secondChar = ready[second]; }
+        await SendToRoom(roomId, new
+        {
+            type = "GameStart",
+            user1 = first,
+            char1 = firstChar,
+            user2 = second,
+            char2 = secondChar,
+            players,
+            count = names.Count
+        });
+        RoomReady.TryRemove(roomId, out _);
+    }
+
+    private static async Task OnSendInvite(string connectionId, string claimedFrom, string toUsername, string? roomIdArg)
     {
         var fromUsername = NameOf(connectionId, claimedFrom);
 
@@ -271,19 +384,166 @@ public static class WebSocketHandler
         }
 
         RemoveOldInvites();
-        string roomId = $"{fromUsername}_{toUsername}_{DateTime.UtcNow.Ticks}";
-        Invites[roomId] = new Invite(connectionId, targetId, fromUsername, DateTime.UtcNow);
+        string roomId;
+        Invite invite;
+        if (!string.IsNullOrEmpty(roomIdArg))
+        {
+            // Invitar a alguien más a la sala que ya tiene el anfitrión (#78).
+            roomId = roomIdArg;
+            if (!Invites.TryGetValue(roomId, out invite!) || invite.InviterConnection != connectionId
+                || LobbyStartedRooms.ContainsKey(roomId) || StartedRooms.ContainsKey(roomId))
+            {
+                await Send(connectionId, new { type = "InviteError", message = "La sala ya no acepta invitaciones.", code = ErrorCodes.RoomClosed });
+                return;
+            }
+        }
+        else
+        {
+            roomId = $"{fromUsername}_{toUsername}_{DateTime.UtcNow.Ticks}";
+            invite = new Invite(connectionId, fromUsername);
+            Invites[roomId] = invite;
+        }
+
+        string? error = null;
+        string? errorCode = null;
+        lock (invite)
+        {
+            bool alreadyMember = MemberName(targetId, roomId) != null;
+            if (alreadyMember || invite.InviteeConnections.Contains(targetId))
+            {
+                error = "Ese jugador ya está en la sala o invitado.";
+                errorCode = ErrorCodes.AlreadyInvited;
+            }
+            else
+            {
+                int members = 0;
+                if (Rooms.TryGetValue(roomId, out var room))
+                    lock (room) members = room.Count;
+                // El anfitrión cuenta aunque aún no haya entrado en su propia sala.
+                int hostSeat = MemberName(connectionId, roomId) == null ? 1 : 0;
+                if (members + invite.InviteeConnections.Count + hostSeat >= maxPlayersPerRoom)
+                {
+                    error = "La sala está llena.";
+                    errorCode = ErrorCodes.RoomFull;
+                }
+                else
+                {
+                    invite.InviteeConnections.Add(targetId);
+                    invite.InviteeNames[targetId] = toUsername;
+                    invite.CreatedAt = DateTime.UtcNow;
+                }
+            }
+        }
+
+        if (error != null)
+        {
+            await Send(connectionId, new { type = "InviteError", message = error, code = errorCode });
+            return;
+        }
+
         await Send(targetId, new { type = "InviteReceived", fromUsername, roomId });
-        await Send(connectionId, new { type = "InviteWaiting", roomId });
+        await Send(connectionId, new { type = "InviteWaiting", roomId, toUsername });
     }
 
-    // Solo el invitado puede rechazar, y solo una invitación que le hayan hecho.
+    // El anfitrión inicia con los que hayan aceptado (mínimo 2 en total): se cancelan las
+    // invitaciones pendientes y la sala se cierra.
+    private static async Task OnStartLobby(string connectionId, string roomId)
+    {
+        if (!Invites.TryGetValue(roomId, out var invite) || invite.InviterConnection != connectionId) return;
+        if (StartedRooms.ContainsKey(roomId)) return;
+        if (MemberNameList(roomId).Count < 2) return;
+        if (!LobbyStartedRooms.TryAdd(roomId, 0)) return;
+
+        List<string> pending;
+        lock (invite)
+        {
+            pending = invite.InviteeConnections.ToList();
+            invite.InviteeConnections.Clear();
+            invite.InviteeNames.Clear();
+        }
+        foreach (var id in pending)
+            await Send(id, new { type = "InviteCancelled", roomId, fromUsername = invite.InviterName });
+
+        await SendToRoom(roomId, new { type = "LobbyStarted", roomId, players = MemberNameList(roomId) });
+        await TryGameStart(roomId);
+    }
+
+    // Solo un invitado puede rechazar, y solo una invitación que le hayan hecho.
     private static async Task OnDeclineInvite(string connectionId, string fromUsername)
     {
-        var entry = Invites.FirstOrDefault(x => x.Value.InviteeConnection == connectionId && x.Value.InviterName == fromUsername);
-        if (entry.Value == null || !Invites.TryRemove(entry.Key, out var invite)) return;
+        var entry = Invites.FirstOrDefault(x =>
+        {
+            lock (x.Value) return x.Value.InviteeConnections.Contains(connectionId) && x.Value.InviterName == fromUsername;
+        });
+        if (entry.Value == null) return;
+        var invite = entry.Value;
 
-        await Send(invite.InviterConnection, new { type = "InviteDeclined" });
+        string username;
+        bool noPending;
+        lock (invite)
+        {
+            username = invite.InviteeNames.TryGetValue(connectionId, out var name) ? name : "";
+            invite.InviteeConnections.Remove(connectionId);
+            invite.InviteeNames.Remove(connectionId);
+            noPending = invite.InviteeConnections.Count == 0;
+        }
+
+        await Send(invite.InviterConnection, new { type = "InviteDeclined", username });
+
+        if (noPending && !Rooms.ContainsKey(entry.Key))
+            Invites.TryRemove(entry.Key, out _);
+    }
+
+    // Salir de una sala (LeaveRoom o desconexión). Si se va el anfitrión antes de empezar, la
+    // sala se cancela entera: invitaciones pendientes canceladas y aviso a los que aceptaron.
+    // Si se va un invitado, la partida sigue para el resto.
+    private static async Task LeaveRoomInternal(string connectionId, string roomId)
+    {
+        if (!Rooms.TryGetValue(roomId, out var room)) return;
+
+        var username = MemberName(connectionId, roomId) ?? "";
+        List<string> remaining;
+        lock (room)
+        {
+            if (!room.Remove(connectionId)) return;
+            remaining = room.ToList();
+        }
+        if (MemberNames.TryGetValue(roomId, out var names))
+            lock (names) names.Remove(connectionId);
+        if (RoomReady.TryGetValue(roomId, out var ready))
+            lock (ready) ready.Remove(username);
+
+        bool isHost = Invites.TryGetValue(roomId, out var invite) && invite.InviterConnection == connectionId;
+        if (isHost && !StartedRooms.ContainsKey(roomId))
+        {
+            List<string> pending;
+            lock (invite!)
+            {
+                pending = invite.InviteeConnections.ToList();
+                invite.InviteeConnections.Clear();
+                invite.InviteeNames.Clear();
+            }
+            foreach (var id in pending)
+                await Send(id, new { type = "InviteCancelled", roomId, fromUsername = invite.InviterName });
+            foreach (var id in remaining)
+                await Send(id, new { type = "RoomCancelled", roomId, fromUsername = invite.InviterName });
+            CleanupRoom(roomId);
+            return;
+        }
+
+        foreach (var id in remaining)
+            await Send(id, new { type = "PlayerLeft", username });
+
+        if (remaining.Count == 0)
+        {
+            CleanupRoom(roomId);
+        }
+        else
+        {
+            // Si se iba a esperar al que se ha ido, el resto sigue: nivel y/o inicio de partida.
+            await TryStartLevel(roomId);
+            await TryGameStart(roomId);
+        }
     }
 
     private static async Task OnSendGameState(string connectionId, string roomId, string stateJson)
@@ -347,39 +607,42 @@ public static class WebSocketHandler
 
     private static async Task HandleDisconnect(string connectionId)
     {
+        var username = UsernameToId.FirstOrDefault(x => x.Value == connectionId).Key ?? "";
         foreach (var entry in UsernameToId.Where(x => x.Value == connectionId).ToList())
             UsernameToId.TryRemove(entry);
 
-        foreach (var entry in Invites.Where(x => (x.Value.InviterConnection == connectionId || x.Value.InviteeConnection == connectionId)
-                                                 && !Rooms.ContainsKey(x.Key)).ToList())
-            Invites.TryRemove(entry);
-
-        foreach (var room in Rooms)
+        // Invitaciones pendientes que tenía: el anfitrión lo ve como un rechazo.
+        foreach (var entry in Invites.ToList())
         {
-            List<string> remaining;
-            lock (room.Value)
+            bool wasPending;
+            lock (entry.Value)
             {
-                if (!room.Value.Remove(connectionId)) continue;
-                remaining = room.Value.ToList();
+                wasPending = entry.Value.InviteeConnections.Remove(connectionId);
+                entry.Value.InviteeNames.Remove(connectionId);
             }
-
-            foreach (var id in remaining)
-                await Send(id, new { type = "PlayerLeft" });
-
-            if (remaining.Count == 0)
-            {
-                Rooms.TryRemove(room.Key, out _);
-                RoomReady.TryRemove(room.Key, out _);
-                RoomLevelLoaded.TryRemove(room.Key, out _);
-                Invites.TryRemove(room.Key, out _);
-            }
-            else
-            {
-                // Si se iba a esperar al que se ha ido, el que queda empieza el nivel.
-                await TryStartLevel(room.Key);
-            }
-            break;
+            if (wasPending)
+                await Send(entry.Value.InviterConnection, new { type = "InviteDeclined", username });
         }
+
+        // Salas suyas en las que aún no había entrado: se cancelan las invitaciones.
+        foreach (var entry in Invites.Where(x => x.Value.InviterConnection == connectionId
+                                                 && !InRoom(connectionId, x.Key)).ToList())
+        {
+            List<string> pending;
+            lock (entry.Value)
+            {
+                pending = entry.Value.InviteeConnections.ToList();
+                entry.Value.InviteeConnections.Clear();
+                entry.Value.InviteeNames.Clear();
+            }
+            foreach (var id in pending)
+                await Send(id, new { type = "InviteCancelled", roomId = entry.Key, fromUsername = entry.Value.InviterName });
+            if (!Rooms.ContainsKey(entry.Key))
+                Invites.TryRemove(entry.Key, out _);
+        }
+
+        foreach (var roomId in Rooms.Keys.ToList())
+            await LeaveRoomInternal(connectionId, roomId);
     }
 
     private static void RemoveOldInvites()

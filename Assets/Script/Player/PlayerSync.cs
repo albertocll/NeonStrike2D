@@ -63,11 +63,18 @@ public class PlayerSync : MonoBehaviour
         if (NetworkManager.Instance == null || !NetworkManager.Instance.IsConnected) return;
         var pos = transform.position;
         // dx, dy: hacia donde mira la nave (1.0.2). Un cliente anterior no los manda y se ignoran.
+        // u: nombre del emisor, para enrutar la posición a su copia con 3-4 jugadores (#78).
         Vector2 facing = _orientation != null ? _orientation.FacingDirection : Vector2.right;
-        var json = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-            "{{\"kind\":\"{0}\",\"x\":{1},\"y\":{2},\"dx\":{3},\"dy\":{4}}}",
-            PlayerState.PositionKind, pos.x, pos.y, facing.x, facing.y);
-        await NetworkManager.Instance.SendGameStateAsync(_roomId, json);
+        var state = new PlayerState
+        {
+            kind = PlayerState.PositionKind,
+            u = NetworkManager.Instance.Username,
+            x = pos.x,
+            y = pos.y,
+            dx = facing.x,
+            dy = facing.y
+        };
+        await NetworkManager.Instance.SendGameStateAsync(_roomId, JsonUtility.ToJson(state));
     }
 
     public void SetTargetFacing(Vector2 direction)

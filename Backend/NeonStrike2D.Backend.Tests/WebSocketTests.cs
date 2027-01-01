@@ -185,6 +185,248 @@ public class WebSocketTests : IClassFixture<ApiFactory>
     }
 }
 
+// Cooperativo de 3-4 jugadores (issue #78): salas de 2, 3 y 4, quinto rechazado,
+// ready parcial, inicio con pendientes y salida del anfitrión.
+public class CoopRoomTests : IClassFixture<ApiFactory>
+{
+    private readonly ApiFactory factory;
+
+    public CoopRoomTests(ApiFactory factory) => this.factory = factory;
+
+    private async Task<WsClient> ConnectAsync(string name)
+    {
+        var ws = await WsClient.ConnectAsync(factory);
+        await ws.SendAsync("Register", name);
+        await ws.ReceiveTypeAsync("Registered");
+        return ws;
+    }
+
+    // Anfitrión invita al primer invitado y los dos entran en la sala, como en el flujo de 2.
+    private async Task<string> CreateRoomAsync(WsClient host, string hostName, WsClient guest, string guestName)
+    {
+        await host.SendAsync("SendInvite", hostName, guestName);
+        await guest.ReceiveTypeAsync("InviteReceived");
+        var waiting = await host.ReceiveTypeAsync("InviteWaiting");
+        var roomId = waiting.GetProperty("roomId").GetString()!;
+
+        await host.SendAsync("JoinRoom", roomId, hostName, "Violet");
+        await host.ReceiveTypeAsync("PlayerJoined");
+        await guest.SendAsync("AcceptInvite", guestName, roomId, "Cyrus");
+        var joined = await guest.ReceiveTypeAsync("PlayerJoined");
+        Assert.Equal(2, joined.GetProperty("count").GetInt32());
+        await host.ReceiveTypeAsync("PlayerJoined");
+        return roomId;
+    }
+
+    // El anfitrión invita a uno más a la misma sala y este acepta.
+    private async Task InviteMoreAsync(WsClient host, string hostName, WsClient guest, string guestName,
+        string roomId, params WsClient[] alreadyInRoom)
+    {
+        await host.SendAsync("SendInvite", hostName, guestName, roomId);
+        await guest.ReceiveTypeAsync("InviteReceived");
+        var waiting = await host.ReceiveTypeAsync("InviteWaiting");
+        Assert.Equal(roomId, waiting.GetProperty("roomId").GetString());
+        Assert.Equal(guestName, waiting.GetProperty("toUsername").GetString());
+
+        await guest.SendAsync("AcceptInvite", guestName, roomId, "Nyx");
+        var joined = await guest.ReceiveTypeAsync("PlayerJoined");
+        Assert.Equal(alreadyInRoom.Length + 1, joined.GetProperty("count").GetInt32());
+        Assert.Equal(4, joined.GetProperty("maxPlayers").GetInt32());
+        foreach (var member in alreadyInRoom)
+            await member.ReceiveTypeAsync("PlayerJoined");
+    }
+
+    // Si hubiera llegado un GameStart, estaría en la cola antes que este estado de prueba.
+    private static async Task AssertNoGameStartAsync(WsClient sender, string roomId, params WsClient[] receivers)
+    {
+        await sender.SendAsync("SendGameState", roomId, "{\"probe\":1}");
+        foreach (var receiver in receivers)
+            await receiver.ReceiveTypeAsync("ReceiveGameState");
+    }
+
+    private static void AssertPlayers(System.Text.Json.JsonElement gameStart, params string[] expected)
+    {
+        Assert.Equal(expected.Length, gameStart.GetProperty("count").GetInt32());
+        var players = gameStart.GetProperty("players");
+        Assert.Equal(expected.Length, players.GetArrayLength());
+        for (int i = 0; i < expected.Length; i++)
+            Assert.Equal(expected[i], players[i].GetProperty("username").GetString());
+        // Compatibilidad con el cliente de 2: user1/user2 son los dos primeros.
+        Assert.Equal(expected[0], gameStart.GetProperty("user1").GetString());
+        Assert.Equal(expected[1], gameStart.GetProperty("user2").GetString());
+    }
+
+    [Fact]
+    public async Task SalaDeDos_CompatibilidadExacta()
+    {
+        await using var host = await ConnectAsync("Host78a");
+        await using var guest = await ConnectAsync("Guest78a");
+        var roomId = await CreateRoomAsync(host, "Host78a", guest, "Guest78a");
+
+        await host.SendAsync("PlayerReady", roomId, "Host78a", "Violet");
+        await guest.SendAsync("PlayerReady", roomId, "Guest78a", "Cyrus");
+        var start = await host.ReceiveTypeAsync("GameStart");
+        AssertPlayers(start, "Host78a", "Guest78a");
+        Assert.Equal("Violet", start.GetProperty("char1").GetString());
+        Assert.Equal("Cyrus", start.GetProperty("char2").GetString());
+        await guest.ReceiveTypeAsync("GameStart");
+
+        await guest.DisposeAsync();
+        var left = await host.ReceiveTypeAsync("PlayerLeft");
+        Assert.Equal("Guest78a", left.GetProperty("username").GetString());
+    }
+
+    [Fact]
+    public async Task SalaDeTres_SinIniciarNoHayGameStartYAIniciarLlegaLaListaCompleta()
+    {
+        await using var host = await ConnectAsync("Host78b");
+        await using var guest1 = await ConnectAsync("Guest78b1");
+        await using var guest2 = await ConnectAsync("Guest78b2");
+        var roomId = await CreateRoomAsync(host, "Host78b", guest1, "Guest78b1");
+        await InviteMoreAsync(host, "Host78b", guest2, "Guest78b2", roomId, host, guest1);
+
+        // Todos listos pero el anfitrión no ha iniciado: con 3 no basta el ready.
+        await host.SendAsync("PlayerReady", roomId, "Host78b", "Violet");
+        await guest1.SendAsync("PlayerReady", roomId, "Guest78b1", "Cyrus");
+        await guest2.SendAsync("PlayerReady", roomId, "Guest78b2", "Nyx");
+        await AssertNoGameStartAsync(host, roomId, guest1, guest2);
+
+        await host.SendAsync("StartLobby", roomId);
+        foreach (var member in new[] { host, guest1, guest2 })
+            await member.ReceiveTypeAsync("LobbyStarted");
+        var start = await host.ReceiveTypeAsync("GameStart");
+        AssertPlayers(start, "Host78b", "Guest78b1", "Guest78b2");
+        await guest1.ReceiveTypeAsync("GameStart");
+        await guest2.ReceiveTypeAsync("GameStart");
+    }
+
+    [Fact]
+    public async Task SalaDeCuatro_QuintoRechazadoYReadyParcialNoInicia()
+    {
+        await using var host = await ConnectAsync("Host78c");
+        await using var guest1 = await ConnectAsync("Guest78c1");
+        await using var guest2 = await ConnectAsync("Guest78c2");
+        await using var guest3 = await ConnectAsync("Guest78c3");
+        await using var fifth = await ConnectAsync("Guest78c4");
+        var roomId = await CreateRoomAsync(host, "Host78c", guest1, "Guest78c1");
+        await InviteMoreAsync(host, "Host78c", guest2, "Guest78c2", roomId, host, guest1);
+        await InviteMoreAsync(host, "Host78c", guest3, "Guest78c3", roomId, host, guest1, guest2);
+
+        await host.SendAsync("SendInvite", "Host78c", "Guest78c4", roomId);
+        var error = await host.ReceiveTypeAsync("InviteError");
+        Assert.Equal("ROOM_FULL", error.GetProperty("code").GetString());
+
+        await host.SendAsync("StartLobby", roomId);
+        foreach (var member in new[] { host, guest1, guest2, guest3 })
+            await member.ReceiveTypeAsync("LobbyStarted");
+
+        // Ready parcial (3 de 4): no hay GameStart hasta que el cuarto está listo.
+        await host.SendAsync("PlayerReady", roomId, "Host78c", "Violet");
+        await guest1.SendAsync("PlayerReady", roomId, "Guest78c1", "Cyrus");
+        await guest2.SendAsync("PlayerReady", roomId, "Guest78c2", "Nyx");
+        await AssertNoGameStartAsync(host, roomId, guest1, guest2, guest3);
+
+        await guest3.SendAsync("PlayerReady", roomId, "Guest78c3", "Atlas");
+        var start = await host.ReceiveTypeAsync("GameStart");
+        AssertPlayers(start, "Host78c", "Guest78c1", "Guest78c2", "Guest78c3");
+        foreach (var member in new[] { guest1, guest2, guest3 })
+            await member.ReceiveTypeAsync("GameStart");
+    }
+
+    [Fact]
+    public async Task SalaCompletaConPendientes_NoCabenMasInvitaciones()
+    {
+        await using var host = await ConnectAsync("Host78d");
+        await using var guest1 = await ConnectAsync("Guest78d1");
+        await using var guest2 = await ConnectAsync("Guest78d2");
+        await using var guest3 = await ConnectAsync("Guest78d3");
+        await using var guest4 = await ConnectAsync("Guest78d4");
+
+        await host.SendAsync("SendInvite", "Host78d", "Guest78d1");
+        await guest1.ReceiveTypeAsync("InviteReceived");
+        var roomId = (await host.ReceiveTypeAsync("InviteWaiting")).GetProperty("roomId").GetString()!;
+        await host.SendAsync("JoinRoom", roomId, "Host78d", "Violet");
+        await host.ReceiveTypeAsync("PlayerJoined");
+
+        // Dos pendientes más: anfitrión + 3 pendientes llenan la sala de 4.
+        foreach (var (guest, name) in new[] { (guest2, "Guest78d2"), (guest3, "Guest78d3") })
+        {
+            await host.SendAsync("SendInvite", "Host78d", name, roomId);
+            await guest.ReceiveTypeAsync("InviteReceived");
+            await host.ReceiveTypeAsync("InviteWaiting");
+        }
+
+        await host.SendAsync("SendInvite", "Host78d", "Guest78d4", roomId);
+        var error = await host.ReceiveTypeAsync("InviteError");
+        Assert.Equal("ROOM_FULL", error.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task IniciarConDos_CancelaLaInvitacionPendiente()
+    {
+        await using var host = await ConnectAsync("Host78e");
+        await using var guest1 = await ConnectAsync("Guest78e1");
+        await using var guest2 = await ConnectAsync("Guest78e2");
+        var roomId = await CreateRoomAsync(host, "Host78e", guest1, "Guest78e1");
+
+        await host.SendAsync("SendInvite", "Host78e", "Guest78e2", roomId);
+        await guest2.ReceiveTypeAsync("InviteReceived");
+        await host.ReceiveTypeAsync("InviteWaiting");
+
+        await host.SendAsync("StartLobby", roomId);
+        var cancelled = await guest2.ReceiveTypeAsync("InviteCancelled");
+        Assert.Equal(roomId, cancelled.GetProperty("roomId").GetString());
+        await host.ReceiveTypeAsync("LobbyStarted");
+        await guest1.ReceiveTypeAsync("LobbyStarted");
+
+        await host.SendAsync("PlayerReady", roomId, "Host78e", "Violet");
+        await guest1.SendAsync("PlayerReady", roomId, "Guest78e1", "Cyrus");
+        AssertPlayers(await host.ReceiveTypeAsync("GameStart"), "Host78e", "Guest78e1");
+        await guest1.ReceiveTypeAsync("GameStart");
+    }
+
+    [Fact]
+    public async Task AnfitrionSale_CancelaPendientesYAvisaAAceptados()
+    {
+        await using var host = await ConnectAsync("Host78f");
+        await using var guest1 = await ConnectAsync("Guest78f1");
+        await using var guest2 = await ConnectAsync("Guest78f2");
+        var roomId = await CreateRoomAsync(host, "Host78f", guest1, "Guest78f1");
+
+        await host.SendAsync("SendInvite", "Host78f", "Guest78f2", roomId);
+        await guest2.ReceiveTypeAsync("InviteReceived");
+        await host.ReceiveTypeAsync("InviteWaiting");
+
+        await host.DisposeAsync();
+        await guest2.ReceiveTypeAsync("InviteCancelled");
+        var cancelled = await guest1.ReceiveTypeAsync("RoomCancelled");
+        Assert.Equal(roomId, cancelled.GetProperty("roomId").GetString());
+    }
+
+    [Fact]
+    public async Task InvitadoSale_ElRestoPuedeIniciar()
+    {
+        await using var host = await ConnectAsync("Host78g");
+        await using var guest1 = await ConnectAsync("Guest78g1");
+        await using var guest2 = await ConnectAsync("Guest78g2");
+        var roomId = await CreateRoomAsync(host, "Host78g", guest1, "Guest78g1");
+        await InviteMoreAsync(host, "Host78g", guest2, "Guest78g2", roomId, host, guest1);
+
+        await guest2.SendAsync("LeaveRoom", roomId);
+        var leftHost = await host.ReceiveTypeAsync("PlayerLeft");
+        Assert.Equal("Guest78g2", leftHost.GetProperty("username").GetString());
+        await guest1.ReceiveTypeAsync("PlayerLeft");
+
+        await host.SendAsync("StartLobby", roomId);
+        await host.ReceiveTypeAsync("LobbyStarted");
+        await guest1.ReceiveTypeAsync("LobbyStarted");
+        await host.SendAsync("PlayerReady", roomId, "Host78g", "Violet");
+        await guest1.SendAsync("PlayerReady", roomId, "Guest78g1", "Cyrus");
+        AssertPlayers(await host.ReceiveTypeAsync("GameStart"), "Host78g", "Guest78g1");
+        await guest1.ReceiveTypeAsync("GameStart");
+    }
+}
+
 // Ajuste Security__RequireWebSocketAuth encendido.
 public class WebSocketAuthRequiredTests : IClassFixture<ApiFactoryWithWebSocketAuth>
 {

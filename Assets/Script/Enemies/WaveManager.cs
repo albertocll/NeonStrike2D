@@ -89,8 +89,11 @@ public class WaveManager : MonoBehaviour
     public int EnemiesForWave(int wave) => baseEnemiesPerWave + ((wave - 1) * enemiesAddedPerWave);
 
     // Lo que define el LevelData del nivel (primeras oleadas, subida y tope) o, si no, la formula.
+    // En cooperativo de 3-4 (#78) salen más enemigos; con 1-2 jugadores no cambia nada.
     public int EnemiesThisWave(int wave) =>
-        level != null ? level.EnemiesForWave(wave, EnemiesForWave(wave)) : EnemiesForWave(wave);
+        CoopScaling.EnemiesForWave(
+            level != null ? level.EnemiesForWave(wave, EnemiesForWave(wave)) : EnemiesForWave(wave),
+            GameData.PlayerCount);
 
     public void RegisterEnemy() => enemiesAlive++;
 
