@@ -25,6 +25,7 @@ public class OptionsMenu : MonoBehaviour
     public static readonly Vector2 AccountButtonSize = new Vector2(300f, 56f);
 
     private float cachedVolume = 1f;
+    private float accountRowBaseWidth;
 
     // Imagen de fondo de la ventana de Opciones: está en el hijo Fondo para que el layout no use
     // el tamaño del sprite. Si no existe, la de la propia ventana.
@@ -38,6 +39,7 @@ public class OptionsMenu : MonoBehaviour
     {
         CreateLeftHandedToggle();
         CreateLogoutButton();
+        FitAccountRow();
 
         // Inicializamos valores
         cachedVolume = musicSlider.value;
@@ -95,6 +97,9 @@ public class OptionsMenu : MonoBehaviour
         {
             bool hasSession = NetworkManager.Instance != null && !string.IsNullOrEmpty(NetworkManager.Instance.Token);
             if (accountRow.gameObject.activeSelf != hasSession) accountRow.gameObject.SetActive(hasSession);
+            // Cada frame también se ajusta el ancho: cualquier botón que otro componente añada a la
+            // fila (estadísticas, 2FA...) queda dentro sin que ese componente tenga que avisar.
+            FitAccountRow();
         }
     }
 
@@ -110,6 +115,37 @@ public class OptionsMenu : MonoBehaviour
         var button = MenuUiFactory.CloneButton(backButton, accountRow, "LogoutButton", KeyLogout,
             AccountButtonSize, AccountFontSize, OnLogoutClicked);
         button.transform.SetAsFirstSibling();
+    }
+
+    // Ancho de la fila de cuenta según sus botones (issue #111): en la escena mide 720, pero cerrar
+    // sesión (300) + estadísticas (260) + borrar cuenta (300) + 2x40 de separación suman 940 y se
+    // salían de la ventana (820). Se ensancha la fila por código a lo que sumen sus hijos activos
+    // (anchos + separaciones + relleno del layout), sin tocar la escena: la ventana, con
+    // ContentSizeFitter y 50 de relleno por lado, crece sola a 1040. Como se recalcula en Update,
+    // si otra rama añade un botón más a la fila (p. ej. el de 2FA) la fila se adapta al fusionar,
+    // sin cambiar este cálculo. Nunca se estrecha por debajo del ancho de la escena.
+    public void FitAccountRow()
+    {
+        if (accountRow == null) return;
+        if (accountRowBaseWidth <= 0f) accountRowBaseWidth = accountRow.sizeDelta.x;
+
+        var layout = accountRow.GetComponent<HorizontalLayoutGroup>();
+        float needed = layout != null ? layout.padding.left + layout.padding.right : 0f;
+        int count = 0;
+        for (int i = 0; i < accountRow.childCount; i++)
+        {
+            var child = accountRow.GetChild(i) as RectTransform;
+            if (child == null || !child.gameObject.activeSelf) continue;
+            needed += child.rect.width;
+            count++;
+        }
+        if (layout != null && count > 1) needed += layout.spacing * (count - 1);
+
+        float width = Mathf.Max(accountRowBaseWidth, needed);
+        if (Mathf.Abs(accountRow.sizeDelta.x - width) < 0.01f) return;
+        accountRow.sizeDelta = new Vector2(width, accountRow.sizeDelta.y);
+        var parent = accountRow.parent as RectTransform;
+        LayoutRebuilder.MarkLayoutForRebuild(parent != null ? parent : accountRow);
     }
 
     private async void OnLogoutClicked()

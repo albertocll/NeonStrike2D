@@ -52,6 +52,8 @@ public class StatsUI : MonoBehaviour
             ButtonSize, OptionsMenu.AccountFontSize, OpenPanel);
         // Entre cerrar sesión y borrar cuenta, si ya están creados.
         if (options.accountRow.childCount > 1) button.transform.SetSiblingIndex(1);
+        // Con este botón la fila suma 940: se ensancha para no salirse de la ventana.
+        options.FitAccountRow();
 
         BuildPanel(options.optionsWindow.transform, back);
     }
