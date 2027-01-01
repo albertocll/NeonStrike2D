@@ -214,6 +214,31 @@ namespace NeonStrike2D.Backend.Api.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("NeonStrike2D.Backend.Api.Models.UserCharacterUpgrade", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Character")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Stat")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("Level")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "Character", "Stat");
+
+                    b.ToTable("UserCharacterUpgrades");
+                });
+
             modelBuilder.Entity("NeonStrike2D.Backend.Api.Models.UserSkin", b =>
                 {
                     b.Property<int>("UserId")
@@ -301,6 +326,17 @@ namespace NeonStrike2D.Backend.Api.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("NeonStrike2D.Backend.Api.Models.UserCharacterUpgrade", b =>
+                {
+                    b.HasOne("NeonStrike2D.Backend.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("User");
                 });

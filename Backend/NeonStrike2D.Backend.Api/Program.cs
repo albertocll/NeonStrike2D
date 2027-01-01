@@ -494,6 +494,63 @@ app.MapPost("/shop/skins/unlock", async (UnlockSkinRequest request, ClaimsPrinci
         : Results.Ok(new { Success = true, SkinId = skin.Id, Diamonds = diamonds });
 }).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
 
+// Mejoras de stats con diamantes (issue #202): catálogo completo con el nivel del jugador y su
+// saldo. Precios, tope y porcentajes los pone UpgradeCatalog en el servidor; nextCost es 0 al tope.
+app.MapGet("/shop/upgrades", async (ClaimsPrincipal user, AppDbContext db) =>
+{
+    var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var rows = await db.UserCharacterUpgrades.Where(r => r.UserId == userId).ToListAsync();
+    var diamonds = await db.Users.Where(u => u.Id == userId).Select(u => u.Diamonds).FirstAsync();
+    return Results.Ok(new
+    {
+        Diamonds = diamonds,
+        Upgrades = UpgradeCatalog.Characters.SelectMany(character =>
+            UpgradeCatalog.Stats.Select(stat =>
+            {
+                int level = rows.FirstOrDefault(r => r.Character == character && r.Stat == stat.Id)?.Level ?? 0;
+                return new
+                {
+                    Character = character,
+                    Stat = stat.Id,
+                    Level = level,
+                    MaxLevel = UpgradeCatalog.MaxLevel,
+                    PercentPerLevel = stat.PercentPerLevel,
+                    NextCost = UpgradeCatalog.CostFromLevel(level) ?? 0,
+                };
+            })).ToList()
+    });
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
+
+app.MapPost("/shop/upgrades/buy", async (BuyUpgradeRequest request, ClaimsPrincipal user, AppDbContext db) =>
+{
+    static IResult Error(string message, string code) => Results.BadRequest(new { Success = false, Message = message, Code = code });
+
+    // La mejora siempre es del usuario del token, nunca de un id que llegue en el cuerpo.
+    var userId = int.Parse(user.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+    var result = await UpgradePurchase.BuyAsync(db, userId, request.Character, request.Stat, request.ExpectedLevel);
+    return result.Outcome switch
+    {
+        UpgradePurchase.Outcome.Bought => Results.Ok(new
+        {
+            Success = true,
+            Character = UpgradeCatalog.FindCharacter(request.Character),
+            Stat = UpgradeCatalog.FindStat(request.Stat)!.Id,
+            Level = result.Level,
+            Diamonds = result.Diamonds,
+            NextCost = UpgradeCatalog.CostFromLevel(result.Level) ?? 0,
+        }),
+        UpgradePurchase.Outcome.CharacterNotFound =>
+            Error("Ese personaje no existe.", ErrorCodes.CharacterNotFound),
+        UpgradePurchase.Outcome.StatNotFound =>
+            Error("Esa mejora no existe.", ErrorCodes.UpgradeNotFound),
+        UpgradePurchase.Outcome.Maxed =>
+            Error("Esa mejora ya está al máximo.", ErrorCodes.UpgradeMaxed),
+        UpgradePurchase.Outcome.Outdated =>
+            Error("El nivel ya ha cambiado.", ErrorCodes.UpgradeOutdated),
+        _ => Error("No tienes diamantes suficientes.", ErrorCodes.NotEnoughDiamonds),
+    };
+}).RequireAuthorization().RequireRateLimiting(RateLimits.Session);
+
 app.MapGet("/ranking", async (AppDbContext db) =>
 {
     var ranking = await db.GameResults
