@@ -15,6 +15,7 @@ public class AppDbContext : DbContext
     public DbSet<Friendship> Friendships => Set<Friendship>();
     public DbSet<PasswordResetCode> PasswordResetCodes => Set<PasswordResetCode>();
     public DbSet<UserSkin> UserSkins => Set<UserSkin>();
+    public DbSet<UserAchievement> UserAchievements => Set<UserAchievement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -86,6 +87,15 @@ public class AppDbContext : DbContext
             .HasOne(s => s.User)
             .WithMany()
             .HasForeignKey(s => s.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Logros desbloqueados (issue #112): una fila por jugador y logro; se borran con la cuenta.
+        modelBuilder.Entity<UserAchievement>().HasKey(a => new { a.UserId, a.AchievementId });
+        modelBuilder.Entity<UserAchievement>().Property(a => a.AchievementId).HasMaxLength(32);
+        modelBuilder.Entity<UserAchievement>()
+            .HasOne(a => a.User)
+            .WithMany()
+            .HasForeignKey(a => a.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

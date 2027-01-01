@@ -38,4 +38,29 @@ public static class MatchResultRules
 
     public static bool IsValid(int bestWave, int score) =>
         bestWave >= 0 && bestWave <= MaxWave && score >= 0 && score <= MaxScoreFor(bestWave);
+
+    // Estadísticas de la partida (issues #111/#112), con los mismos datos del juego:
+    // - Enemigos: los que salen hasta esa oleada, el doble por los invocados (Herald y jefes),
+    //   más 100 por jefe por lo que invoca durante el combate.
+    // - Coleccionables: sale uno cada 4,5 s como mucho, con 5 ya en pantalla y lo que suelta
+    //   cada jefe; el tope va con la duración, no con la oleada, porque una oleada puede durar.
+    // - Duración: como mucho 12 h.
+    public const int MaxDurationSeconds = 12 * 60 * 60;
+
+    public static long MaxEnemiesFor(int wave)
+    {
+        int waves = Math.Max(wave, 1);
+        long total = 0;
+        for (int w = 1; w <= waves; w++)
+            total += Math.Min(w + 2, MaxEnemiesPerWave);
+        return total * Margin + 100L * Math.Min(waves / 10, BossCount);
+    }
+
+    public static long MaxCollectiblesFor(int wave, int durationSeconds) =>
+        Math.Max(durationSeconds, 0) / 4 + 10 + 10L * Math.Min(Math.Max(wave, 1) / 10, BossCount);
+
+    public static bool AreStatsValid(int bestWave, int enemiesKilled, int collectiblesCollected, int durationSeconds) =>
+        durationSeconds >= 0 && durationSeconds <= MaxDurationSeconds &&
+        enemiesKilled >= 0 && enemiesKilled <= MaxEnemiesFor(bestWave) &&
+        collectiblesCollected >= 0 && collectiblesCollected <= MaxCollectiblesFor(bestWave, durationSeconds);
 }

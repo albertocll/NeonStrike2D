@@ -59,8 +59,20 @@ namespace NeonStrike2D.Backend.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("CollectiblesCollected")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EnemiesKilled")
+                        .HasColumnType("integer");
+
                     b.Property<int>("GameSessionId")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("IsCoop")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime>("PlayedAt")
                         .HasColumnType("timestamp with time zone");
@@ -214,6 +226,23 @@ namespace NeonStrike2D.Backend.Api.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("NeonStrike2D.Backend.Api.Models.UserAchievement", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AchievementId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("UnlockedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "AchievementId");
+
+                    b.ToTable("UserAchievements");
+                });
+
             modelBuilder.Entity("NeonStrike2D.Backend.Api.Models.UserSkin", b =>
                 {
                     b.Property<int>("UserId")
@@ -301,6 +330,17 @@ namespace NeonStrike2D.Backend.Api.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("NeonStrike2D.Backend.Api.Models.UserAchievement", b =>
+                {
+                    b.HasOne("NeonStrike2D.Backend.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("User");
                 });
