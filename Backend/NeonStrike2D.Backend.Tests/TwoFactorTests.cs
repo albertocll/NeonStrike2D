@@ -261,10 +261,14 @@ public class TwoFactorTests : IClassFixture<ApiFactory>
             HttpStatusCode.BadRequest, ErrorCodes.BadCredentials);
         Assert.False(await TwoFactorInDbAsync(email));
 
-        // Con la contraseña se activa y el login pasa a pedir código.
+        // Con la contraseña se activa y el login pasa a pedir código. La respuesta trae un
+        // token nuevo: el anterior queda revocado (ver Activar2FA_RevocaElTokenAnterior).
         var on = await SetTwoFactorAsync(token, true, Password);
         Assert.Equal(HttpStatusCode.OK, on.StatusCode);
-        Assert.True((await BodyAsync(on)).GetProperty("twoFactorEnabled").GetBoolean());
+        var onBody = await BodyAsync(on);
+        Assert.True(onBody.GetProperty("twoFactorEnabled").GetBoolean());
+        token = onBody.GetProperty("token").GetString()!;
+        Assert.False(string.IsNullOrEmpty(token));
         Assert.True(await TwoFactorInDbAsync(email));
         var code = await LoginAndGetCodeAsync(email);
         Assert.Equal(HttpStatusCode.OK, (await VerifyAsync(email, code)).StatusCode);
@@ -301,7 +305,161 @@ public class TwoFactorTests : IClassFixture<ApiFactory>
         }
 
         Assert.False(await MeTwoFactorAsync());
-        Assert.Equal(HttpStatusCode.OK, (await SetTwoFactorAsync(token, true, Password)).StatusCode);
+        var on = await SetTwoFactorAsync(token, true, Password);
+        Assert.Equal(HttpStatusCode.OK, on.StatusCode);
+        token = (await BodyAsync(on)).GetProperty("token").GetString()!;
         Assert.True(await MeTwoFactorAsync());
+    }
+
+    // ── Bloqueantes de la revisión: Google no se salta el 2FA y el token viejo muere ──
+
+    private Task<HttpResponseMessage> GoogleAsync(string subject, string email) =>
+        Client().PostAsJsonAsync("/auth/google", new { idToken = factory.Google.NewToken(subject, email) });
+
+    [Fact]
+    public async Task CuentaMixtaGoogle_Con2FA_GooglePideCodigoSinJwt()
+    {
+        // Cuenta nacida con Google que se pone contraseña por recuperación y activa el 2FA.
+        var subject = Guid.NewGuid().ToString("N")[..12];
+        var email = NewName("Mixta").ToLower() + "@gmail.com";
+        var created = await GoogleAsync(subject, email);
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await Client().PostAsJsonAsync("/password/forgot", new { email })).StatusCode);
+        var resetCode = (await factory.Mailer.NextAsync(email)).Code;
+        Assert.Equal(HttpStatusCode.OK, (await Client().PostAsJsonAsync("/password/reset",
+            new { email, code = resetCode, newPassword = Password })).StatusCode);
+
+        var token = (await BodyAsync(await LoginAsync(email))).GetProperty("token").GetString()!;
+        var on = await SetTwoFactorAsync(token, true, Password);
+        Assert.Equal(HttpStatusCode.OK, on.StatusCode);
+
+        // Entrar con Google ya no da el JWT directo: mismo estado intermedio que con contraseña.
+        var google = await GoogleAsync(subject, email);
+        Assert.Equal(HttpStatusCode.OK, google.StatusCode);
+        var body = await BodyAsync(google);
+        Assert.False(body.GetProperty("success").GetBoolean());
+        Assert.True(body.GetProperty("requiresTwoFactor").GetBoolean());
+        Assert.Equal(ErrorCodes.TwoFactorRequired, body.GetProperty("code").GetString());
+        Assert.Equal(string.Empty, body.GetProperty("token").GetString());
+        Assert.Equal(email, body.GetProperty("email").GetString());
+
+        var sent = await factory.Mailer.NextAsync(email);
+        Assert.True(sent.TwoFactor);
+        var verified = await VerifyAsync(email, sent.Code);
+        Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
+        var jwt = (await BodyAsync(verified)).GetProperty("token").GetString();
+        Assert.False(string.IsNullOrEmpty(jwt));
+        Assert.Equal(HttpStatusCode.OK, await MeStatusAsync(jwt!));
+    }
+
+    [Fact]
+    public async Task ActivarYDesactivar2FA_RevocaElTokenAnteriorYDevuelveUnoNuevo()
+    {
+        var email = await NewUserEmailAsync("Revoca");
+        var oldToken = (await BodyAsync(await LoginAsync(email))).GetProperty("token").GetString()!;
+        Assert.Equal(HttpStatusCode.OK, await MeStatusAsync(oldToken));
+
+        var on = await SetTwoFactorAsync(oldToken, true, Password);
+        Assert.Equal(HttpStatusCode.OK, on.StatusCode);
+        var newToken = (await BodyAsync(on)).GetProperty("token").GetString()!;
+        Assert.False(string.IsNullOrEmpty(newToken));
+        Assert.NotEqual(oldToken, newToken);
+        // El JWT de antes de activar (hasta 30 días) ya no vale; el nuevo sí.
+        Assert.Equal(HttpStatusCode.Unauthorized, await MeStatusAsync(oldToken));
+        Assert.Equal(HttpStatusCode.OK, await MeStatusAsync(newToken));
+
+        // Desactivar también revoca: el token de la etapa con 2FA no sobrevive al cambio.
+        var off = await SetTwoFactorAsync(newToken, false, Password);
+        Assert.Equal(HttpStatusCode.OK, off.StatusCode);
+        var offToken = (await BodyAsync(off)).GetProperty("token").GetString()!;
+        Assert.Equal(HttpStatusCode.Unauthorized, await MeStatusAsync(newToken));
+        Assert.Equal(HttpStatusCode.OK, await MeStatusAsync(offToken));
+    }
+
+    // ── Límites: emisión de códigos, ajustes y verificación sin contraseña ──
+
+    private async Task BackdateLoginCodeAsync(string email)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var entry = await db.PasswordResetCodes
+            .Where(c => c.Purpose == PasswordResetRules.PurposeTwoFactorLogin &&
+                        c.EmailHash == PasswordResetRules.HashEmail(email))
+            .OrderByDescending(c => c.CreatedAt)
+            .FirstAsync();
+        entry.CreatedAt = DateTime.UtcNow.AddMinutes(-2); // fuera del enfriamiento de un minuto
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task EmisionDeCodigos_EnfriamientoYLimiteDe3PorHoraConservandoElVigente()
+    {
+        var email = await NewUserEmailAsync("Emision", twoFactor: true);
+
+        var firstCode = await LoginAndGetCodeAsync(email);
+
+        // Repetir el login enseguida no manda otro correo ni invalida el código en camino.
+        var again = await LoginAsync(email);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.True((await BodyAsync(again)).GetProperty("requiresTwoFactor").GetBoolean());
+        Assert.False(await factory.Mailer.ReceivesAnyAsync(email, TimeSpan.FromMilliseconds(500)));
+
+        // Pasado el enfriamiento se emite de nuevo, hasta 3 por hora y correo.
+        await BackdateLoginCodeAsync(email);
+        await LoginAndGetCodeAsync(email);
+        await BackdateLoginCodeAsync(email);
+        var thirdCode = await LoginAndGetCodeAsync(email);
+        Assert.NotEqual(firstCode, thirdCode);
+
+        // Cuarto intento dentro de la hora: no sale correo nuevo, pero el código vigente se
+        // conserva y sigue sirviendo para entrar.
+        await BackdateLoginCodeAsync(email);
+        var fourth = await LoginAsync(email);
+        Assert.Equal(HttpStatusCode.OK, fourth.StatusCode);
+        Assert.True((await BodyAsync(fourth)).GetProperty("requiresTwoFactor").GetBoolean());
+        Assert.False(await factory.Mailer.ReceivesAnyAsync(email, TimeSpan.FromMilliseconds(500)));
+        Assert.Equal(HttpStatusCode.OK, (await VerifyAsync(email, thirdCode)).StatusCode);
+
+        // Sin código vigente y con el límite agotado, la emisión se rechaza con 429.
+        await AssertErrorAsync(await LoginAsync(email),
+            HttpStatusCode.TooManyRequests, ErrorCodes.RateLimited);
+        Assert.False(await factory.Mailer.ReceivesAnyAsync(email, TimeSpan.FromMilliseconds(500)));
+    }
+
+    [Fact]
+    public async Task Ajustes2FA_LimiteEstrictoContraAdivinarLaContrasena()
+    {
+        var email = await NewUserEmailAsync("Adivina");
+        var token = (await BodyAsync(await LoginAsync(email))).GetProperty("token").GetString()!;
+
+        for (int i = 0; i < 5; i++)
+            await AssertErrorAsync(await SetTwoFactorAsync(token, true, "otra_contrasena"),
+                HttpStatusCode.BadRequest, ErrorCodes.BadCredentials);
+
+        // El sexto intento en una hora se rechaza aunque la contraseña sea la buena.
+        await AssertErrorAsync(await SetTwoFactorAsync(token, true, Password),
+            HttpStatusCode.TooManyRequests, ErrorCodes.RateLimited);
+        Assert.False(await TwoFactorInDbAsync(email));
+    }
+
+    [Fact]
+    public async Task VerificarSinContrasena_NoQuemaNingunLimitadorNiDelataEl2FA()
+    {
+        var email = await NewUserEmailAsync("SinClave", twoFactor: true);
+
+        // Más intentos de los que admitía el antiguo limitador por correo, sin login previo:
+        // siempre el mismo error genérico, nunca un 429 que delate que la cuenta tiene 2FA.
+        for (int i = 0; i < 12; i++)
+            await AssertErrorAsync(await VerifyAsync(email, "123456"),
+                HttpStatusCode.BadRequest, ErrorCodes.InvalidCode);
+        for (int i = 0; i < 12; i++)
+            await AssertErrorAsync(await VerifyAsync("nadie@prueba.com", "123456"),
+                HttpStatusCode.BadRequest, ErrorCodes.InvalidCode);
+
+        // Y el jugador legítimo sigue pudiendo entrar con su código.
+        var code = await LoginAndGetCodeAsync(email);
+        Assert.Equal(HttpStatusCode.OK, (await VerifyAsync(email, code)).StatusCode);
     }
 }

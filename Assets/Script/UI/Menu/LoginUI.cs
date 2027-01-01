@@ -137,8 +137,15 @@ public class LoginUI : MonoBehaviour
                 return;
             }
 
-            var response = await ApiManager.Instance.LoginWithGoogleAsync(idToken);
+            var response = await ApiManager.Instance.LoginWithGoogleAsync(idToken, PasswordRecoveryUI.LanguageCode());
             if (this == null) return;
+            // Cuenta mixta con 2FA (issue #200): Google no basta, falta el código del correo.
+            if (response != null && response.requiresTwoFactor)
+            {
+                textFeedbackLogin.text = "";
+                twoFactor.Show(response.email);
+                return;
+            }
             if (response == null || !response.success)
             {
                 textFeedbackLogin.text = LanguageManager.ServerError(response?.code, response?.message, "msg.connectError");
@@ -196,6 +203,15 @@ public class LoginUI : MonoBehaviour
     {
         if (!PlayerPrefs.HasKey(KEY_LEGACY_PASSWORD)) return;
         PlayerPrefs.DeleteKey(KEY_LEGACY_PASSWORD);
+        PlayerPrefs.Save();
+    }
+
+    // Cambia el token recordado por uno nuevo (al activar/desactivar el 2FA el servidor revoca
+    // el anterior, issue #200). Solo si había sesión recordada en este dispositivo.
+    public static void UpdateRememberedToken(string token)
+    {
+        if (string.IsNullOrEmpty(token) || !PlayerPrefs.HasKey(KEY_TOKEN)) return;
+        PlayerPrefs.SetString(KEY_TOKEN, token);
         PlayerPrefs.Save();
     }
 

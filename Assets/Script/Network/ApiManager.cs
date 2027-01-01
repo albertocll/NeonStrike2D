@@ -44,7 +44,8 @@ public class ApiManager : MonoBehaviour
         return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<LoginResponse>(result);
     }
 
-    // ACTIVAR/DESACTIVAR 2FA (issue #200) desde ajustes, confirmando la contraseña.
+    // ACTIVAR/DESACTIVAR 2FA (issue #200) desde ajustes, confirmando la contraseña. La respuesta
+    // trae un token nuevo: el anterior deja de valer en cuanto cambia el ajuste.
     public async Task<TwoFactorResponse> SetTwoFactorAsync(bool enabled, string password)
     {
         if (NetworkManager.Instance == null || string.IsNullOrEmpty(NetworkManager.Instance.Token)) return null;
@@ -54,9 +55,10 @@ public class ApiManager : MonoBehaviour
     }
 
     // LOGIN CON GOOGLE (issue #75): el servidor verifica el id_token y devuelve el mismo token que /login.
-    public async Task<LoginResponse> LoginWithGoogleAsync(string idToken)
+    // Si la cuenta mixta tiene 2FA (issue #200), devuelve requiresTwoFactor sin token, como el login normal.
+    public async Task<LoginResponse> LoginWithGoogleAsync(string idToken, string language = null)
     {
-        var body = JsonUtility.ToJson(new GoogleLoginRequest { idToken = idToken });
+        var body = JsonUtility.ToJson(new GoogleLoginRequest { idToken = idToken, language = language });
         var result = await PostAsync("/auth/google", body);
         return string.IsNullOrEmpty(result) ? null : JsonUtility.FromJson<LoginResponse>(result);
     }
@@ -247,7 +249,7 @@ public class ApiManager : MonoBehaviour
 // DTOs
 [Serializable] public class LoginRequest { public string email; public string password; public string language; }
 [Serializable] public class LoginResponse { public bool success; public string message; public string code; public int userId; public string username; public string email; public string token; public bool isNewAccount; public bool requiresTwoFactor; public bool twoFactorEnabled; }
-[Serializable] public class GoogleLoginRequest { public string idToken; }
+[Serializable] public class GoogleLoginRequest { public string idToken; public string language; }
 [Serializable] public class ChangeUsernameRequest { public string username; }
 // /me devuelve userId como texto porque sale directamente del claim del JWT.
 [Serializable] public class MeResponse { public string userId; public string username; public string email; public bool twoFactorEnabled; }
@@ -256,7 +258,8 @@ public class ApiManager : MonoBehaviour
 [Serializable] public class ForgotPasswordRequest { public string email; public string language; }
 [Serializable] public class VerifyTwoFactorRequest { public string email; public string code; }
 [Serializable] public class SetTwoFactorRequest { public bool enabled; public string password; }
-[Serializable] public class TwoFactorResponse { public bool success; public string message; public string code; public bool twoFactorEnabled; }
+// token: al cambiar el 2FA el servidor revoca las sesiones anteriores y devuelve uno nuevo para este cliente.
+[Serializable] public class TwoFactorResponse { public bool success; public string message; public string code; public bool twoFactorEnabled; public string token; }
 [Serializable] public class ResetPasswordRequest { public string email; public string code; public string newPassword; }
 [Serializable] public class RankingEntry { public int userId; public string username; public int bestWave; public int score; }
 [Serializable] public class RankingList { public RankingEntry[] items; }

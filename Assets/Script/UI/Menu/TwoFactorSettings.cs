@@ -210,6 +210,14 @@ public class TwoFactorSettings : MonoBehaviour
                 return;
             }
             twoFactorOn = response.twoFactorEnabled;
+            // El cambio revoca el token anterior en todos los dispositivos; este sigue dentro
+            // con el nuevo que devuelve el servidor (issue #200).
+            if (!string.IsNullOrEmpty(response.token))
+            {
+                LoginUI.UpdateRememberedToken(response.token);
+                await NetworkManager.Instance.ApplyTokenChangeAsync(response.token);
+                if (this == null) return;
+            }
             if (passwordInput != null) passwordInput.text = "";
             SetBodyKey(twoFactorOn ? "twoFactor.on" : "twoFactor.off");
             RefreshToggleLabel();
