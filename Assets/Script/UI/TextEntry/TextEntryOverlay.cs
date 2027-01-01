@@ -72,8 +72,10 @@ public class TextEntryOverlay : MonoBehaviour
         var row = MenuUiFactory.CreateGroup(area, "Botones", new Vector2(FieldWidth, ButtonSize.y), true, 60f);
         if (template != null)
         {
-            MenuUiFactory.CloneButton(template, row, "Aceptar", "entry.accept", ButtonSize, ButtonFontSize, Accept);
-            MenuUiFactory.CloneButton(template, row, "Cancelar", "entry.cancel", ButtonSize, ButtonFontSize, Close);
+            var accept = MenuUiFactory.CloneButton(template, row, "Aceptar", "entry.accept", ButtonSize, ButtonFontSize, Accept);
+            var cancel = MenuUiFactory.CloneButton(template, row, "Cancelar", "entry.cancel", ButtonSize, ButtonFontSize, Close);
+            UiStyle.Apply(accept, UiButtonVariant.Principal);
+            UiStyle.Apply(cancel, UiButtonVariant.Secundario);
         }
 
         StartCoroutine(FocusNextFrame());

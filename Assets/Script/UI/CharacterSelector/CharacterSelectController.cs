@@ -60,6 +60,7 @@ public class CharacterSelectController : MonoBehaviour
         var size = ((RectTransform)friends).sizeDelta;
         float fontSize = friends.GetComponentInChildren<TMP_Text>(true).fontSize;
         var open = MenuUiFactory.CloneButton(template, canvas, "ButtonShop", "shop.open", size, fontSize, OpenShop);
+        UiStyle.Apply(open, UiButtonVariant.Principal);
         var rect = (RectTransform)open.transform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
         rect.anchoredPosition = new Vector2(0f, ((RectTransform)friends).anchoredPosition.y);
