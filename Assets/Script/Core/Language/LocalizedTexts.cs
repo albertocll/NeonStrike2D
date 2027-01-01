@@ -186,6 +186,13 @@ public static class LocalizedTexts
         { "friends.invites", ("invitaciones", "invites") },
         { "friends.request", ("solicitud de amistad", "friend request") },
         { "friends.challenge", ("desafiar", "challenge") },
+        // Sala cooperativa de 3-4 jugadores (issue #78, Orbitronio: solo letras minúsculas)
+        { "friends.room", ("sala", "room") },
+        { "friends.pending", ("pendiente", "pending") },
+        { "friends.inRoom", ("en sala", "in room") },
+        { "friends.start", ("iniciar partida", "start game") },
+        { "friends.cancel", ("cancelar", "cancel") },
+        { "friends.leave", ("salir", "leave") },
 
         // Amigos e invitaciones (Roboto)
         { "friends.none", ("Tus amigos están en el nexo... o quizás no existen.", "Your friends are in the nexus... or maybe they don't exist.") },
@@ -197,6 +204,14 @@ public static class LocalizedTexts
         { "mp.waiting", ("Esperando respuesta...", "Waiting for a reply...") },
         { "mp.declined", ("Invitación rechazada.", "Invite declined.") },
         { "mp.invited", ("{0} te ha invitado a jugar", "{0} invited you to play") },
+        { "mp.lobbyStarted", ("¡Partida iniciada! Elige tu personaje.", "Game started! Choose your character.") },
+        { "mp.inviteCancelled", ("{0} ha cancelado la invitación.", "{0} cancelled the invite.") },
+        { "mp.roomCancelled", ("{0} ha cancelado la sala.", "{0} cancelled the room.") },
+        { "mp.roomFull", ("La sala está llena.", "The room is full.") },
+        { "mp.alreadyInvited", ("Ese jugador ya está en la sala o invitado.", "That player is already in the room or invited.") },
+        { "mp.roomClosed", ("La sala ya no acepta invitaciones.", "The room is no longer accepting invites.") },
+        { "mp.playerLeft", ("{0} ha salido de la sala.", "{0} left the room.") },
+        { "mp.waitingHost", ("Esperando a que el anfitrión inicie la partida...", "Waiting for the host to start the game...") },
 
         // Pantalla de carga (Orbitronio)
         { "loading.title", ("cargando", "loading") },
@@ -278,6 +293,9 @@ public static class LocalizedTexts
         { "REQUEST_EXISTS", "server.requestExists" },
         { "REQUEST_NOT_FOUND", "server.requestNotFound" },
         { "PLAYER_OFFLINE", "server.playerOffline" },
+        { "ROOM_FULL", "mp.roomFull" },
+        { "ALREADY_INVITED", "mp.alreadyInvited" },
+        { "ROOM_CLOSED", "mp.roomClosed" },
         { "CODE_REQUIRED", "server.codeRequired" },
         { "INVALID_CODE", "server.invalidCode" },
         { "CODE_EXPIRED", "server.codeExpired" },

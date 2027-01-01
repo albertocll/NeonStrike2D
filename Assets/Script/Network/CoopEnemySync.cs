@@ -11,7 +11,8 @@ using UnityEngine;
 //   enemigo y del dano que recibe la copia del invitado (PlayerHealth.MakeRemoteProxy).
 // - El invitado no crea enemigos (WaveManager): crea copias sin IA (NetEnemy) que siguen ese
 //   estado. Sus balas no hacen dano a las copias: mandan el impacto al anfitrion, que lo aplica.
-// Va por el canal generico SendGameState, que el servidor reenvia tal cual al otro jugador.
+// Va por el canal generico SendGameState, que el servidor reenvia tal cual a los demás
+// jugadores; con 3-4 (#78) cada mensaje que va a uno concreto lleva su nombre.
 public class CoopEnemySync : MonoBehaviour
 {
     public static CoopEnemySync Instance { get; private set; }
@@ -112,14 +113,13 @@ public class CoopEnemySync : MonoBehaviour
         }
         if (deadIds.Count == 0) return;
 
-        // id, con una g detras si lo ha matado el invitado (para que sume el los puntos).
         sb.Clear();
         foreach (int id in deadIds)
         {
             if (sb.Length > 0) sb.Append(',');
-            sb.Append(id);
             NetEnemy dead = enemies[id];
-            if (dead != null && dead.KilledByGuest) sb.Append('g');
+            sb.Append(FormatDeath(id, dead != null && dead.KilledByGuest,
+                dead != null ? dead.KilledByGuestUsername : "", GameData.PlayerCount));
             enemies.Remove(id);
         }
         Send(KindDeaths, sb.ToString());
@@ -159,10 +159,30 @@ public class CoopEnemySync : MonoBehaviour
             NetEnemy.F(target.x), NetEnemy.F(target.y)));
     }
 
-    public void SendPlayerDamage(int amount)
+    // Muerte de un enemigo: "id", "id+g" si lo ha matado el invitado (para que sume él los
+    // puntos) o "id+g+nombre" con 3-4, para que sume solo el invitado que lo mató (#78).
+    // Con 2 va el formato de siempre, sin nombre: el cliente anterior a #78 solo entiende
+    // "id+g" y con el nombre pegado no reconocería la muerte como suya.
+    public static string FormatDeath(int id, bool killedByGuest, string killerUsername, int playerCount)
+    {
+        if (!killedByGuest) return id.ToString(Inv);
+        return playerCount > 2 && !string.IsNullOrEmpty(killerUsername)
+            ? id.ToString(Inv) + "g" + killerUsername
+            : id.ToString(Inv) + "g";
+    }
+
+    // Daño a la copia de un invitado: "cantidad" con 2 (el formato de siempre, que es el
+    // único que entiende el cliente anterior a #78) y "cantidad,nombre" con 3-4, para que
+    // solo lo aplique a su vida real el invitado al que va dirigido (#78).
+    public static string FormatPlayerDamage(int amount, string targetUsername, int playerCount) =>
+        playerCount > 2 && !string.IsNullOrEmpty(targetUsername)
+            ? amount.ToString(Inv) + "," + targetUsername
+            : amount.ToString(Inv);
+
+    public void SendPlayerDamage(int amount, string targetUsername = "")
     {
         if (!GameData.IsHost) return;
-        Send(KindPlayerDamage, amount.ToString(Inv));
+        Send(KindPlayerDamage, FormatPlayerDamage(amount, targetUsername, GameData.PlayerCount));
     }
 
     // ── Invitado: envio ──────────────────────────────────────────────────────
@@ -171,8 +191,13 @@ public class CoopEnemySync : MonoBehaviour
     {
         if (GameData.IsHost) return;
         Send(KindHit, string.Join(",", id.ToString(Inv), damage.ToString(Inv),
-            dir.x.ToString("0.###", Inv), dir.y.ToString("0.###", Inv)));
+            dir.x.ToString("0.###", Inv), dir.y.ToString("0.###", Inv), LocalUsername));
     }
+
+    private static string LocalUsername =>
+        NetworkManager.Instance != null && !string.IsNullOrEmpty(NetworkManager.Instance.Username)
+            ? NetworkManager.Instance.Username
+            : GameData.Username;
 
     private void Send(string kind, string data)
     {
@@ -189,7 +214,7 @@ public class CoopEnemySync : MonoBehaviour
         CoopMessage msg;
         try { msg = JsonUtility.FromJson<CoopMessage>(json); }
         catch (ArgumentException) { return; }
-        if (msg == null || string.IsNullOrEmpty(msg.d)) return;
+        if (msg == null || msg.d == null) return;
 
         try
         {
@@ -201,8 +226,8 @@ public class CoopEnemySync : MonoBehaviour
                 case KindFlak: if (IsGuest) OnFlak(msg.d); break;
                 case KindPlayerDamage: if (IsGuest) OnPlayerDamage(msg.d); break;
                 case KindHit: if (GameData.IsHost) OnHit(msg.d); break;
-                case KindDown: OnRemoteDowned(); break;
-                case KindRevive: if (IsGuest) ReviveBoth(); break;
+                case KindDown: OnRemoteDowned(msg.d); break;
+                case KindRevive: if (IsGuest) ReviveAll(); break;
             }
         }
         catch (Exception e) when (e is FormatException || e is IndexOutOfRangeException || e is ArgumentException)
@@ -239,11 +264,15 @@ public class CoopEnemySync : MonoBehaviour
     {
         foreach (string s in data.Split(','))
         {
-            bool killedByGuest = s.EndsWith("g");
-            int id = int.Parse(killedByGuest ? s.Substring(0, s.Length - 1) : s, Inv);
+            // id, id+g (anfitrión anterior a #78) o id+g+nombre del invitado que lo mató.
+            int digits = 0;
+            while (digits < s.Length && char.IsDigit(s[digits])) digits++;
+            int id = int.Parse(s.Substring(0, digits), Inv);
+            string killer = digits < s.Length && s[digits] == 'g' ? s.Substring(digits + 1) : null;
+            bool killedByMe = killer != null && (killer.Length == 0 || killer == LocalUsername);
             if (enemies.TryGetValue(id, out NetEnemy net))
             {
-                if (net != null) net.RemoteDie(killedByGuest);
+                if (net != null) net.RemoteDie(killedByMe);
                 enemies.Remove(id);
             }
         }
@@ -279,9 +308,12 @@ public class CoopEnemySync : MonoBehaviour
 
     private void OnPlayerDamage(string data)
     {
+        // "cantidad" (anfitrión anterior a #78) o "cantidad,nombre": solo lo aplica su dueño.
+        string[] f = data.Split(',');
+        if (f.Length > 1 && f[1] != LocalUsername) return;
         if (PlayerTargets.Local == null) return;
         var health = PlayerTargets.Local.GetComponent<PlayerHealth>();
-        if (health != null) health.TakeDamage(int.Parse(data, Inv));
+        if (health != null) health.TakeDamage(int.Parse(f[0], Inv));
     }
 
     private void OnHit(string data)
@@ -289,59 +321,92 @@ public class CoopEnemySync : MonoBehaviour
         string[] f = data.Split(',');
         int id = int.Parse(f[0], Inv);
         if (!enemies.TryGetValue(id, out NetEnemy net) || net == null) return;
-        net.ApplyGuestHit(int.Parse(f[1], Inv), new Vector2(float.Parse(f[2], Inv), float.Parse(f[3], Inv)));
+        net.ApplyGuestHit(int.Parse(f[1], Inv), new Vector2(float.Parse(f[2], Inv), float.Parse(f[3], Inv)),
+            f.Length > 4 ? f[4] : "");
     }
 
-    // ── Muerte en cooperativo (#296) ─────────────────────────────────────────
-    // Quien muere con el otro vivo queda fuera de combate hasta el final de la oleada y vuelve con la
-    // mitad de la vida. Cuando caen los dos, la partida termina en los dos clientes.
+    // ── Muerte en cooperativo (#296, ampliada a 3-4 jugadores en #78) ───────
+    // Quien muere quedando alguien vivo queda fuera de combate hasta el final de la oleada y
+    // vuelve con la mitad de la vida. Cuando caen todos, la partida termina en todos los clientes.
 
-    private bool bothDown;
+    private bool allDown;
+    // Nombres de los jugadores fuera de combate, incluido el local.
+    private readonly HashSet<string> downPlayers = new HashSet<string>();
 
     // TryGetComponent devuelve null de verdad (GetComponent da un null falso en el editor y ?. fallaria).
     private static PlayerHealth HealthOf(Transform t) => t != null && t.TryGetComponent(out PlayerHealth h) ? h : null;
 
+    private bool EveryoneDown =>
+        GameData.PlayerCount >= 2 && downPlayers.Count >= GameData.PlayerCount;
+
     // Lo llama PlayerHealth al morir. true = queda fuera de combate; false = fin de la partida.
     public bool OnLocalDowned()
     {
-        Send(KindDown, "1");
-        if (PlayerTargets.RemoteDown)
+        downPlayers.Add(LocalUsername);
+        Send(KindDown, LocalUsername);
+        if (EveryoneDown)
         {
-            bothDown = true;
+            allDown = true;
             return false;
         }
         PlayerTargets.LocalDown = true;
         return true;
     }
 
-    private void OnRemoteDowned()
+    private void OnRemoteDowned(string data)
     {
-        PlayerTargets.RemoteDown = true;
-        HealthOf(PlayerTargets.Remote)?.ShowRemoteDowned(true);
-
-        // Este ya estaba caido: han caido los dos.
-        var local = HealthOf(PlayerTargets.Local);
-        if (local != null && local.IsDowned && !bothDown)
+        // Nombre del que ha caído; "1" es el mensaje de un cliente anterior a #78 (solo hay un remoto).
+        string username = data;
+        if (string.IsNullOrEmpty(username) || username == "1")
         {
-            bothDown = true;
+            username = "";
+            foreach (var pair in PlayerTargets.AllRemotes) username = pair.Key;
+        }
+        if (string.IsNullOrEmpty(username) || username == LocalUsername) return;
+
+        downPlayers.Add(username);
+        PlayerTargets.SetRemoteDown(username, true);
+        HealthOf(PlayerTargets.RemoteOf(username))?.ShowRemoteDowned(true);
+        CheckAllDown();
+    }
+
+    // Un jugador se ha ido de la partida: ya no cuenta para que caigan todos.
+    public void OnRemoteLeft(string username)
+    {
+        downPlayers.Remove(username);
+        CheckAllDown();
+    }
+
+    private void CheckAllDown()
+    {
+        if (allDown || !EveryoneDown) return;
+        var local = HealthOf(PlayerTargets.Local);
+        if (local != null && local.IsDowned)
+        {
+            allDown = true;
             local.EndDowned();
         }
     }
 
-    // Anfitrion: WaveManager avisa al limpiar la oleada; los dos vuelven a la partida.
+    // Anfitrion: WaveManager avisa al limpiar la oleada; todos vuelven a la partida.
     public void OnWaveCleared()
     {
-        if (!GameData.IsHost || bothDown) return;
-        ReviveBoth();
+        if (!GameData.IsHost || allDown) return;
+        ReviveAll();
         Send(KindRevive, "1");
     }
 
-    private void ReviveBoth()
+    private void ReviveAll()
     {
-        if (bothDown) return;
+        if (allDown) return;
+        downPlayers.Clear();
         HealthOf(PlayerTargets.Local)?.Revive();
         PlayerTargets.LocalDown = false;
-        if (PlayerTargets.RemoteDown) HealthOf(PlayerTargets.Remote)?.ShowRemoteDowned(false);
+        foreach (var pair in PlayerTargets.AllRemotes)
+        {
+            PlayerTargets.SetRemoteDown(pair.Key, false);
+            HealthOf(pair.Value)?.ShowRemoteDowned(false);
+        }
         PlayerTargets.RemoteDown = false;
     }
     // ── Invitado: copias ─────────────────────────────────────────────────────

@@ -18,11 +18,17 @@ public class PlayerHealth : MonoBehaviour
     public bool IsDead => isDead;
     public bool IsInvulnerable => isInvulnerable;
 
-    // Copia del otro jugador en cooperativo (#206): el dano que recibe en este cliente se reenvia
+    // Copia de otro jugador en cooperativo (#206): el dano que recibe en este cliente se reenvia
     // a su dueño, que lo aplica a su vida real (con sus escudos y su invulnerabilidad).
+    // Con 3-4 jugadores (#78) cada copia sabe de quién es para reenviar solo a ese jugador.
     public bool IsRemoteProxy { get; private set; }
+    public string OwnerUsername { get; private set; } = "";
 
-    public void MakeRemoteProxy() => IsRemoteProxy = true;
+    public void MakeRemoteProxy(string ownerUsername = "")
+    {
+        IsRemoteProxy = true;
+        OwnerUsername = ownerUsername ?? "";
+    }
 
     public void Init(int maxHealth)
     {
@@ -65,7 +71,7 @@ public class PlayerHealth : MonoBehaviour
     {
         if (IsRemoteProxy)
         {
-            CoopEnemySync.Instance?.SendPlayerDamage(amount);
+            CoopEnemySync.Instance?.SendPlayerDamage(amount, OwnerUsername);
             return;
         }
         if (isDead) return;

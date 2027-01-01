@@ -2,10 +2,19 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace NeonStrike2D.Backend.Api.Hubs;
 
+// Nota: este hub SignalR no está mapeado en Program.cs; el transporte real es
+// WebSocketHandler. Se mantiene al día con el límite de sala de la issue #78 por si se reactiva.
 public class GameHub : Hub
 {
+    // Mismo límite configurable que WebSocketHandler: MAX_PLAYERS_PER_ROOM, defecto 4.
+    public static int MaxPlayersPerRoom =>
+        int.TryParse(Environment.GetEnvironmentVariable(WebSocketHandler.MaxPlayersSetting), out var value)
+            ? Math.Clamp(value, 2, WebSocketHandler.DefaultMaxPlayersPerRoom)
+            : WebSocketHandler.DefaultMaxPlayersPerRoom;
+
     private static readonly Dictionary<string, List<string>> Rooms = new();
     private static readonly Dictionary<string, Dictionary<string, string>> RoomReady = new();
+    private static readonly Dictionary<string, string> ConnectionNames = new();
     public static readonly Dictionary<string, string> ConnectedUsers = new();
 
     public async Task Register(string username)
@@ -21,13 +30,15 @@ public class GameHub : Hub
 
         var room = Rooms[roomId];
 
-        if (room.Count >= 2)
+        if (room.Contains(Context.ConnectionId)) return;
+        if (room.Count >= MaxPlayersPerRoom)
         {
             await Clients.Caller.SendAsync("RoomFull");
             return;
         }
 
         room.Add(Context.ConnectionId);
+        ConnectionNames[Context.ConnectionId] = username;
         await Groups.AddToGroupAsync(Context.ConnectionId, roomId);
         await Clients.Group(roomId).SendAsync("PlayerJoined", username, room.Count, character);
     }
@@ -39,13 +50,18 @@ public class GameHub : Hub
 
         RoomReady[roomId][username] = character;
 
-        if (RoomReady[roomId].Count == 2)
+        // GameStart solo cuando TODOS los de la sala están listos (mínimo 2), con la lista completa.
+        if (Rooms.TryGetValue(roomId, out var room) && room.Count >= 2
+            && room.All(id => ConnectionNames.TryGetValue(id, out var name) && RoomReady[roomId].ContainsKey(name)))
         {
-            var players = RoomReady[roomId].ToList();
+            var players = room
+                .Select(id => new { username = ConnectionNames[id], character = RoomReady[roomId][ConnectionNames[id]] })
+                .ToList();
             await Clients.Group(roomId).SendAsync(
                 "GameStart",
-                players[0].Key, players[0].Value,
-                players[1].Key, players[1].Value
+                players[0].username, players[0].character,
+                players[1].username, players[1].character,
+                players
             );
             RoomReady.Remove(roomId);
         }
@@ -104,7 +120,8 @@ public class GameHub : Hub
             if (room.Value.Contains(Context.ConnectionId))
             {
                 room.Value.Remove(Context.ConnectionId);
-                await Clients.Group(room.Key).SendAsync("PlayerLeft");
+                var leftName = ConnectionNames.TryGetValue(Context.ConnectionId, out var name) ? name : "";
+                await Clients.Group(room.Key).SendAsync("PlayerLeft", leftName);
 
                 if (room.Value.Count == 0)
                 {
@@ -115,6 +132,7 @@ public class GameHub : Hub
             }
         }
 
+        ConnectionNames.Remove(Context.ConnectionId);
         await base.OnDisconnectedAsync(exception);
     }
 }

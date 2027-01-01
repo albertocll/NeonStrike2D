@@ -20,7 +20,10 @@ public class NetworkManager : MonoBehaviour
     public bool IsConnected => _ws != null && _ws.State == WebSocketState.Open;
 
     public event Action<string, int, string> OnPlayerJoined;
+    // Lista completa de la sala en orden de entrada, cada vez que entra alguien (#78).
+    public event Action<string[]> OnRoomPlayers;
     public event Action OnGameStart;
+    // Nombre del jugador que se ha ido ("opponent" si el servidor es anterior a #78).
     public event Action<string> OnPlayerLeft;
     public event Action<string> OnReceiveGameState;
     public event Action<string> OnRoundEnded;
@@ -30,7 +33,14 @@ public class NetworkManager : MonoBehaviour
     public event Action<string, string> OnInviteReceived;
     public event Action<string> OnInviteWaiting;
     public event Action<string, string> OnInviteError;
-    public event Action OnInviteDeclined;
+    // Nombre de quien rechaza (vacío si el servidor es anterior a #78).
+    public event Action<string> OnInviteDeclined;
+    // El anfitrión ha cancelado la invitación pendiente o la sala entera (#78).
+    public event Action<string, string> OnInviteCancelled;
+    public event Action<string, string> OnRoomCancelled;
+    // El anfitrión ha iniciado la sala: toca elegir personaje.
+    public event Action<string[]> OnLobbyStarted;
+    public event Action OnRoomFull;
     public event Action<string> OnFriendRequestReceived;
 
     private void Awake()
@@ -134,19 +144,47 @@ public class NetworkManager : MonoBehaviour
                 case "PlayerJoined":
                     var pj = JsonUtility.FromJson<WsPlayerJoined>(raw);
                     OnPlayerJoined?.Invoke(pj.username, pj.count, pj.character);
+                    if (pj.players != null && pj.players.Length > 0)
+                        OnRoomPlayers?.Invoke(pj.players);
                     break;
 
                 case "GameStart":
                     var gs = JsonUtility.FromJson<WsGameStart>(raw);
-                    string remoteUser = gs.user1 == Username ? gs.user2 : gs.user1;
-                    string remoteChar = gs.user1 == Username ? gs.char2 : gs.char1;
-                    GameData.RemoteUsername = remoteUser;
-                    GameData.RemoteCharacter = remoteChar;
+                    if (gs.players != null && gs.players.Length > 0)
+                    {
+                        // Lista completa de la sala (#78), en orden de entrada.
+                        var players = new System.Collections.Generic.List<RemotePlayerInfo>();
+                        foreach (var player in gs.players)
+                            players.Add(new RemotePlayerInfo(player.username, player.character, players.Count));
+                        GameData.SetCoopPlayers(players, Username);
+                    }
+                    else
+                    {
+                        // Servidor anterior a #78: solo vienen los dos jugadores, sin lista
+                        // players. Hay que fijar PlayerCount = 2 igual que con la lista.
+                        GameData.SetLegacyCoopPlayers(gs.user1, gs.char1, gs.user2, gs.char2, Username);
+                    }
                     OnGameStart?.Invoke();
                     break;
 
                 case "PlayerLeft":
-                    OnPlayerLeft?.Invoke("opponent");
+                    var pl = JsonUtility.FromJson<WsPlayerLeft>(raw);
+                    OnPlayerLeft?.Invoke(string.IsNullOrEmpty(pl.username) ? "opponent" : pl.username);
+                    break;
+
+                case "LobbyStarted":
+                    var lb = JsonUtility.FromJson<WsLobbyStarted>(raw);
+                    OnLobbyStarted?.Invoke(lb.players ?? Array.Empty<string>());
+                    break;
+
+                case "InviteCancelled":
+                    var ic = JsonUtility.FromJson<WsInviteCancelled>(raw);
+                    OnInviteCancelled?.Invoke(ic.fromUsername, ic.roomId);
+                    break;
+
+                case "RoomCancelled":
+                    var rc = JsonUtility.FromJson<WsInviteCancelled>(raw);
+                    OnRoomCancelled?.Invoke(rc.fromUsername, rc.roomId);
                     break;
 
                 case "ReceiveGameState":
@@ -187,7 +225,8 @@ public class NetworkManager : MonoBehaviour
                     break;
 
                 case "InviteDeclined":
-                    OnInviteDeclined?.Invoke();
+                    var id = JsonUtility.FromJson<WsInviteDeclined>(raw);
+                    OnInviteDeclined?.Invoke(id.username ?? "");
                     break;
 
                 case "FriendRequestReceived":
@@ -197,6 +236,7 @@ public class NetworkManager : MonoBehaviour
 
                 case "RoomFull":
                     Debug.LogWarning("[NetworkManager] La sala está llena");
+                    OnRoomFull?.Invoke();
                     break;
 
                 case "JoinRejected":
@@ -226,9 +266,27 @@ public class NetworkManager : MonoBehaviour
         await _ws.SendText(json);
     }
 
-    public async Task SendInviteAsync(string toUsername)
+    // Sin roomId crea sala nueva; con roomId invita a uno más a la sala del anfitrión (#78).
+    public async Task SendInviteAsync(string toUsername, string roomId = null)
     {
-        SendMessage("SendInvite", Username, toUsername);
+        if (string.IsNullOrEmpty(roomId))
+            SendMessage("SendInvite", Username, toUsername);
+        else
+            SendMessage("SendInvite", Username, toUsername, roomId);
+        await Task.CompletedTask;
+    }
+
+    // Anfitrión: iniciar la sala con los que hayan aceptado (mínimo 2 en total).
+    public async Task StartLobbyAsync(string roomId)
+    {
+        SendMessage("StartLobby", roomId);
+        await Task.CompletedTask;
+    }
+
+    // Salir de la sala antes de empezar; si es el anfitrión, el servidor la cancela entera.
+    public async Task LeaveRoomAsync(string roomId)
+    {
+        SendMessage("LeaveRoom", roomId);
         await Task.CompletedTask;
     }
 
@@ -313,8 +371,13 @@ public class NetworkManager : MonoBehaviour
 
 [Serializable] public class WsMessage { public string type; }
 [Serializable] public class WsOutgoing { public string type; public string[] args; }
-[Serializable] public class WsPlayerJoined { public string type; public string username; public int count; public string character; }
-[Serializable] public class WsGameStart { public string type; public string user1; public string char1; public string user2; public string char2; }
+[Serializable] public class WsPlayerJoined { public string type; public string username; public int count; public string character; public string[] players; public int maxPlayers; }
+[Serializable] public class WsPlayerInfo { public string username; public string character; }
+[Serializable] public class WsGameStart { public string type; public string user1; public string char1; public string user2; public string char2; public WsPlayerInfo[] players; public int count; }
+[Serializable] public class WsPlayerLeft { public string type; public string username; }
+[Serializable] public class WsLobbyStarted { public string type; public string roomId; public string[] players; }
+[Serializable] public class WsInviteCancelled { public string type; public string roomId; public string fromUsername; }
+[Serializable] public class WsInviteDeclined { public string type; public string username; }
 [Serializable] public class WsGameState { public string type; public string stateJson; }
 [Serializable] public class WsRoundEnded { public string type; public string winner; }
 [Serializable] public class WsLevel { public string type; public string scene; }

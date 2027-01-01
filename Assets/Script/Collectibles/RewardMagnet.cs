@@ -62,11 +62,12 @@ public class RewardMagnet : MonoBehaviour
         transform.position = position;
     }
 
-    // La nave de este jugador; si está fuera de combate (cooperativo), la del otro.
+    // La nave de este jugador; si está fuera de combate (cooperativo), la de otro que siga vivo.
     private static Transform Target()
     {
         if (PlayerTargets.Local != null && !PlayerTargets.LocalDown) return PlayerTargets.Local;
-        if (PlayerTargets.Remote != null && !PlayerTargets.RemoteDown) return PlayerTargets.Remote;
+        var remote = PlayerTargets.FirstAliveRemote();
+        if (remote != null) return remote;
         var player = GameObject.FindWithTag("Player");
         return player != null ? player.transform : null;
     }

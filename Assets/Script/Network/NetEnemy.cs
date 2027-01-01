@@ -70,7 +70,7 @@ public class NetEnemy : MonoBehaviour
     }
 
     // Impacto de una bala del invitado: mismo filtro que Bullet (escudo frontal de Bastion).
-    public void ApplyGuestHit(int damage, Vector2 direction)
+    public void ApplyGuestHit(int damage, Vector2 direction, string guestUsername = "")
     {
         if (IsDead) return;
         var bastion = GetComponent<BastionAI>();
@@ -78,14 +78,19 @@ public class NetEnemy : MonoBehaviour
         var target = GetComponent<IDamageable>();
         if (target == null) return;
 
-        // Si este impacto lo mata, los puntos son del invitado, no del anfitrion.
+        // Si este impacto lo mata, los puntos son de ese invitado, no del anfitrion (#78).
         SetAwardScore(false);
         target.TakeDamage(damage);
-        if (IsDead) KilledByGuest = true;
+        if (IsDead)
+        {
+            KilledByGuest = true;
+            KilledByGuestUsername = guestUsername ?? "";
+        }
         else SetAwardScore(true);
     }
 
     public bool KilledByGuest { get; private set; }
+    public string KilledByGuestUsername { get; private set; } = "";
 
     private void SetAwardScore(bool award)
     {

@@ -83,6 +83,8 @@ public class BossSentinelController : MonoBehaviour, IDamageable, IBoss, IRemote
         spriteRenderer = GetComponentInChildren<SpriteRenderer>();
         if (spriteRenderer != null) baseColor = spriteRenderer.color;
 
+        // Cooperativo de 3-4 (#78): más vida en proporción a los jugadores, igual en todos los clientes.
+        maxHealth = CoopScaling.BossHealth(maxHealth, GameData.PlayerCount);
         CurrentHealth = maxHealth;
         IsInvulnerable = true; // desde que se instancia, antes incluso de Start
     }
